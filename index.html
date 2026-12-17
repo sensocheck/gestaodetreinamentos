@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Importação & Gestão de Treinamentos</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --surface: #ffffff;
+      --primary: #1e3a8a;
+      --primary-hover: #172554;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+      --bad-bg: #fee2e2;
+      --bad-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 1rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    header h1 { font-size: 1.2rem; font-weight: 700; }
+    .nav-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    .tab-btn {
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .tab-btn.active { background: #fff; color: var(--primary); }
+
+    .container { max-width: 1200px; margin: 1.5rem auto; padding: 0 1rem; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    .grid-import {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+      align-items: end;
+    }
+
+    .grid-map {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px dashed var(--border);
+    }
+
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem; }
+    input, select {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+
+    button.btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    button.btn:hover { background: var(--primary-hover); }
+    button.btn-secondary { background: #e2e8f0; color: var(--text); }
+    button.btn-secondary:hover { background: #cbd5e1; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; }
+    .kpi .num { font-size: 1.6rem; font-weight: 800; margin-top: 0.2rem; }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      align-items: center;
+    }
+
+    .filters > * { flex: 1 1 200px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 0.7rem 0.65rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge.bad { background: var(--bad-bg); color: var(--bad-text); }
+
+    .carteira-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: end;
+      margin-bottom: 1.25rem;
+    }
+    .carteira-controls > div { flex: 1 1 260px; }
+
+    .badge-card {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #fff;
+      border: 2px solid var(--primary);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    .badge-header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .badge-header small { text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; font-weight: 700; }
+    .badge-header h2 { font-size: 1.35rem; margin-top: 0.15rem; }
+
+    .badge-body { padding: 1.5rem; }
+    .colab-summary {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      padding-bottom: 1.25rem;
+      margin-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: #dbeafe;
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.6rem;
+      flex: 1;
+    }
+    .meta-item span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .meta-item strong { font-size: 0.92rem; }
+
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2cm;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    #qrcodeContainer {
+      width: 2.5cm;
+      height: 2.5cm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #qrcodeContainer img,
+    #qrcodeContainer canvas {
+      width: 2.5cm !important;
+      height: 2.5cm !important;
+      display: block;
+    }
+
+    .qr-box small {
+      font-size: 0.65rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.1;
+    }
+
+    .aso-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+      margin-bottom: 1.25rem;
+    }
+    .aso-info { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+    .aso-info div span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .aso-info div strong { font-size: 0.92rem; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.75rem;
+      align-items: end;
+    }
+
+    .status-box {
+      margin-top: 0.75rem;
+      font-size: 0.84rem;
+      color: var(--muted);
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 0.6rem 0.8rem;
+      border-radius: 8px;
+    }
+
+    .public-banner {
+      display: none;
+      background: #dbeafe;
+      color: #1e3a8a;
+      border: 1px solid #93c5fd;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    body.qr-page-mode header .nav-tabs,
+    body.qr-page-mode #panelImport,
+    body.qr-page-mode #view-gerenciamento,
+    body.qr-page-mode .carteira-controls,
+    body.qr-page-mode .qr-box {
+      display: none !important;
+    }
+
+    @media print {
+      header, .card.no-print, .carteira-controls, .no-print, .public-banner { display: none !important; }
+      body { background: #fff; }
+      .badge-card { box-shadow: none; max-width: 100%; border-width: 1px; }
+      #qrcodeContainer,
+      #qrcodeContainer img,
+      #qrcodeContainer canvas {
+        width: 2.5cm !important;
+        height: 2.5cm !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Importação & Gestão de Treinamentos</h1>
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-tab="gerenciamento">Gerenciamento</button>
+      <button class="tab-btn" data-tab="carteira">Carteira de Habilitação Interna (CHI)</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="publicBanner" class="public-banner">
+      <span>CHI carregada via QR Code — Treinamentos (NRs) e ASO do colaborador.</span>
+      <button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.8rem;" onclick="limparParametroUrl()">Abrir sistema completo</button>
+    </div>
+
+    <!-- PAINEL DE IMPORTAÇÃO E BACKUP DO BANCO -->
+    <section class="card no-print" id="panelImport">
+      <h2 style="font-size:1rem; margin-bottom:0.75rem;">Importar Planilha (.xlsx, .xls, .csv) & Banco de Dados</h2>
+      <div class="grid-import">
+        <div>
+          <label for="excelFile">1. Escolher Arquivo da Planilha</label>
+          <input type="file" id="excelFile" accept=".xlsx,.xls,.csv" />
+        </div>
+        <div>
+          <label for="sheetSelect">2. Aba da Planilha</label>
+          <select id="sheetSelect" disabled>
+            <option value="">Aguardando arquivo...</option>
+          </select>
+        </div>
+        <div>
+          <label for="importMode">3. Modo de Importação</label>
+          <select id="importMode">
+            <option value="replace">Substituir dados atuais</option>
+            <option value="merge">Mesclar (manter atuais e adicionar novos)</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button class="btn" id="btnApplyImport" disabled>Importar Dados</button>
+          <button class="btn btn-secondary" id="btnExportXlsx">Exportar .XLSX</button>
+          <button class="btn btn-secondary" id="btnBackupJson">Backup .JSON</button>
+          <button class="btn btn-secondary" id="btnRestoreJson">Restaurar .JSON</button>
+          <button class="btn btn-secondary" id="btnResetDemo">Exemplo</button>
+          <input type="file" id="restoreJsonFile" accept=".json,application/json" style="display:none;" />
+        </div>
+      </div>
+
+      <div id="mappingPanel" class="grid-map" style="display:none;">
+        <div>
+          <label for="mapMatricula">Coluna: Matrícula</label>
+          <select id="mapMatricula"></select>
+        </div>
+        <div>
+          <label for="mapColaborador">Coluna: Colaborador *</label>
+          <select id="mapColaborador"></select>
+        </div>
+        <div>
+          <label for="mapCargo">Coluna: Cargo</label>
+          <select id="mapCargo"></select>
+        </div>
+        <div>
+          <label for="mapSetor">Coluna: Setor</label>
+          <select id="mapSetor"></select>
+        </div>
+        <div>
+          <label for="mapTreinamento">Coluna: Treinamento *</label>
+          <select id="mapTreinamento"></select>
+        </div>
+        <div>
+          <label for="mapDataReal">Coluna: Data Realização</label>
+          <select id="mapDataReal"></select>
+        </div>
+        <div>
+          <label for="mapValidade">Coluna: Validade (meses)</label>
+          <select id="mapValidade"></select>
+        </div>
+        <div>
+          <label for="mapVencimento">Coluna: Data Vencimento (opcional)</label>
+          <select id="mapVencimento"></select>
+        </div>
+        <div>
+          <label for="mapAsoData">Coluna: Data do ASO (opcional)</label>
+          <select id="mapAsoData"></select>
+        </div>
+        <div>
+          <label for="mapAsoVenc">Coluna: Vencimento do ASO (opcional)</label>
+          <select id="mapAsoVenc"></select>
+        </div>
+      </div>
+
+      <div id="statusMsg" class="status-box">
+        Banco IndexedDB ativo (persistência local sem expiração automática).
+      </div>
+    </section>
+
+    <!-- ABA 1: GERENCIAMENTO -->
+    <section id="view-gerenciamento" class="view active">
+      <div class="kpis">
+        <div class="kpi"><div>Total de Registros</div><div class="num" id="kpiTotal">0</div></div>
+        <div class="kpi"><div>Válidos</div><div class="num" id="kpiOk" style="color:var(--ok-text)">0</div></div>
+        <div class="kpi"><div>A Vencer (30 dias)</div><div class="num" id="kpiWarn" style="color:var(--warn-text)">0</div></div>
+        <div class="kpi"><div>Vencidos</div><div class="num" id="kpiBad" style="color:var(--bad-text)">0</div></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:0.85rem; font-size:1rem;">Cadastrar Colaborador / Treinamento (Salva no Banco & Gera QR Code)</h3>
+        <form id="formAdd" class="form-grid">
+          <div>
+            <label>Matrícula</label>
+            <input type="text" id="inMatricula" placeholder="Ex: 28747" />
+          </div>
+          <div>
+            <label>Colaborador</label>
+            <input type="text" id="inColaborador" required placeholder="Nome completo" />
+          </div>
+          <div>
+            <label>Cargo / Setor</label>
+            <input type="text" id="inCargoSetor" placeholder="Ex: Motorista Empilhadeira / Logística" />
+          </div>
+          <div>
+            <label>Treinamento (NR)</label>
+            <input type="text" id="inTreinamento" required placeholder="Ex: NR-11 Transporte de Cargas" />
+          </div>
+          <div>
+            <label>Data de Realização</label>
+            <input type="date" id="inData" required />
+          </div>
+          <div>
+            <label>Validade (meses)</label>
+            <input type="number" id="inValidade" min="1" max="120" value="12" required />
+          </div>
+          <div>
+            <label>Data do ASO (opcional)</label>
+            <input type="date" id="inAsoData" />
+          </div>
+          <div>
+            <label>Vencimento do ASO (opcional)</label>
+            <input type="date" id="inAsoVenc" />
+          </div>
+          <div>
+            <button type="submit" class="btn" style="width:100%;">Salvar no Banco & Gerar QR</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="filters">
+          <input type="search" id="searchInput" placeholder="Buscar por colaborador, matrícula ou treinamento..." />
+          <select id="statusFilter">
+            <option value="ALL">Todos os status</option>
+            <option value="OK">Válido</option>
+            <option value="WARN">A Vencer (até 30 dias)</option>
+            <option value="BAD">Vencido</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Matrícula</th>
+                <th>Colaborador</th>
+                <th>Cargo / Setor</th>
+                <th>Treinamento</th>
+                <th>Realização</th>
+                <th>Vencimento</th>
+                <th>Status</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyTreinamentos"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: CARTEIRA DE HABILITAÇÃO INTERNA (CHI) -->
+    <section id="view-carteira" class="view">
+      <div class="carteira-controls no-print">
+        <div>
+          <label for="selectColaborador">Selecionar Colaborador</label>
+          <select id="selectColaborador"></select>
+        </div>
+        <button class="btn btn-secondary" onclick="copiarLinkChi()">Copiar Link do QR Code</button>
+        <button class="btn" onclick="window.print()">Imprimir / Salvar PDF</button>
+      </div>
+
+      <div class="badge-card" id="carteiraCard">
+        <div class="badge-header">
+          <div>
+            <small>Documento Interno de Habilitação — CHI</small>
+            <h2>Carteira de Habilitação de Treinamentos</h2>
+          </div>
+          <div id="badgeEmissao" style="font-size:0.85rem; opacity:0.9;"></div>
+        </div>
+
+        <div class="badge-body">
+          <div class="colab-summary">
+            <div class="avatar" id="badgeAvatar">--</div>
+            <div class="meta-grid">
+              <div class="meta-item"><span>Colaborador</span><strong id="badgeNome">-</strong></div>
+              <div class="meta-item"><span>Matrícula</span><strong id="badgeMatricula">-</strong></div>
+              <div class="meta-item"><span>Cargo / Setor</span><strong id="badgeCargo">-</strong></div>
+              <div class="meta-item"><span>Treinamentos Válidos</span><strong id="badgeResumo">-</strong></div>
+            </div>
+            <div class="qr-box">
+              <div id="qrcodeContainer"></div>
+              <small>Escaneie para abrir<br>CHI + NRs + ASO</small>
+            </div>
+          </div>
+
+          <div class="aso-box">
+            <div class="aso-info">
+              <div>
+                <span>Atestado de Saúde Ocupacional (ASO)</span>
+                <strong id="badgeAsoReal">Não informado</strong>
+              </div>
+              <div>
+                <span>Vencimento do ASO</span>
+                <strong id="badgeAsoVenc">-</strong>
+              </div>
+            </div>
+            <div>
+              <span class="badge warn" id="badgeAsoStatus">Sem registro</span>
+            </div>
+          </div>
+
+          <h3 style="font-size:0.95rem; margin-bottom:0.65rem;">Treinamentos (NRs), Realização e Vencimento</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Treinamento</th>
+                  <th>Data de Realização</th>
+                  <th>Data de Vencimento</th>
+                  <th>Situação</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyCarteira"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DADOS_DEMO = [
+      { matricula: "1001", colaborador: "Ana Beatriz Souza", cargo: "Operadora de Empilhadeira / Logística", treinamento: "NR-11 Transporte de Cargas", dataRealizacao: "2025-05-10", validadeMeses: 12, vencimentoDireto: null, asoData: "2026-01-15", asoVenc: "2027-01-15" },
+      { matricula: "1001", colaborador: "Ana Beatriz Souza", cargo: "Operadora de Empilhadeira / Logística", treinamento: "NR-35 Trabalho em Altura", dataRealizacao: "2026-08-01", validadeMeses: 24, vencimentoDireto: null, asoData: "2026-01-15", asoVenc: "2027-01-15" },
+      { matricula: "1002", colaborador: "Carlos Eduardo Lima", cargo: "Técnico de Manutenção / Manutenção", treinamento: "NR-10 Segurança em Eletricidade", dataRealizacao: "2024-02-15", validadeMeses: 24, vencimentoDireto: null, asoData: "2025-03-10", asoVenc: "2026-03-10" }
+    ];
+
+    const DB_NAME = "GestaoTreinamentosDB";
+    const DB_VERSION = 1;
+    const STORE_NAME = "registros";
+    const LEGACY_STORAGE_KEY = "matriz_treinamentos_import";
+
+    let dbInstance = null;
+    let registros = [];
+    let workbookAtual = null;
+    let tabelaBrutaAba = [];
+    let ultimoLinkQr = "";
+    let modoQrPublico = false;
+    let dadosQrPublico = null;
+
+    function abrirBanco() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) {
+          reject(new Error("IndexedDB não suportado neste navegador."));
+          return;
+        }
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+          }
+        };
+        req.onsuccess = e => {
+          dbInstance = e.target.result;
+          resolve(dbInstance);
+        };
+        req.onerror = e => reject(e.target.error);
+      });
+    }
+
+    function lerTodosDoBanco() {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_NAME, "readonly");
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function substituirTodosNoBanco(lista) {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        const clearReq = store.clear();
+        clearReq.onsuccess = () => {
+          for (const item of lista) {
+            const copia = { ...item };
+            delete copia.id;
+            store.add(copia);
+          }
+        };
+        tx.oncomplete = async () => {
+          registros = await lerTodosDoBanco();
+          resolve(registros);
+        };
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function inserirRegistroNoBanco(item) {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        const copia = { ...item };
+        delete copia.id;
+        store.add(copia);
+        tx.oncomplete = async () => {
+          registros = await lerTodosDoBanco();
+          resolve(registros);
+        };
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function excluirRegistroNoBanco(id) {
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        store.delete(id);
+        tx.oncomplete = async () => {
+          registros = await lerTodosDoBanco();
+          resolve(registros);
+        };
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function setStatus(msg) {
+      document.getElementById("statusMsg").innerHTML = msg;
+    }
+
+    function normalizar(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+    }
+
+    function parseDataFlexivel(valor) {
+      if (!valor && valor !== 0) return null;
+      if (valor instanceof Date && !isNaN(valor)) {
+        return new Date(valor.getFullYear(), valor.getMonth(), valor.getDate());
+      }
+      if (typeof valor === "number") {
+        const utcDays = Math.floor(valor - 25569);
+        const dt = new Date(utcDays * 86400 * 1000);
+        return isNaN(dt) ? null : new Date(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+      }
+      const s = String(valor).trim();
+      if (!s) return null;
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+        const [y, m, d] = s.slice(0, 10).split("-").map(Number);
+        return new Date(y, m - 1, d);
+      }
+      if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(s)) {
+        const [d, m, y] = s.slice(0, 10).split("/").map(Number);
+        return new Date(y, m - 1, d);
+      }
+      const dt = new Date(s);
+      return isNaN(dt) ? null : new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    }
+
+    function toIsoDate(dt) {
+      if (!(dt instanceof Date) || isNaN(dt)) return "";
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, "0");
+      const d = String(dt.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function calcularVencimento(item) {
+      if (item.vencimentoDireto) {
+        const dtDireta = parseDataFlexivel(item.vencimentoDireto);
+        if (dtDireta) return dtDireta;
+      }
+      const dtReal = parseDataFlexivel(item.dataRealizacao);
+      if (!dtReal) return null;
+      return new Date(dtReal.getFullYear(), dtReal.getMonth() + Number(item.validadeMeses || 12), dtReal.getDate());
+    }
+
+    function formatarData(dt) {
+      if (!(dt instanceof Date) || isNaN(dt)) return "-";
+      return dt.toLocaleDateString("pt-BR");
+    }
+
+    function avaliarStatus(vencimentoDt, labelOk = "Válido") {
+      if (!vencimentoDt || isNaN(vencimentoDt)) return { code: "WARN", label: "Sem validade" };
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+      const alvo = new Date(vencimentoDt.getFullYear(), vencimentoDt.getMonth(), vencimentoDt.getDate());
+      const diffDias = Math.ceil((alvo - hoje) / (1000 * 60 * 60 * 24));
+
+      if (diffDias < 0) return { code: "BAD", label: `Vencido (${Math.abs(diffDias)}d)` };
+      if (diffDias <= 30) return { code: "WARN", label: `Vence em ${diffDias}d` };
+      return { code: "OK", label: labelOk };
+    }
+
+    function codificarPayloadChi(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let bin = "";
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function decodificarPayloadChi(str) {
+      const base64 = str.replace(/-/g, "+").replace(/_/g, "/");
+      const bin = atob(base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    function gerarUrlChi(selecionado, itensColab, asoData, asoVenc) {
+      const baseUrl = window.location.href.split("?")[0].split("#")[0];
+      const payload = {
+        m: selecionado.matricula || "",
+        n: selecionado.colaborador,
+        c: selecionado.cargo || "",
+        aD: asoData || "",
+        aV: asoVenc || "",
+        t: itensColab.map(i => ({
+          n: i.treinamento,
+          d: i.dataRealizacao || "",
+          v: i.venc ? toIsoDate(i.venc) : ""
+        }))
+      };
+      return `${baseUrl}?chi=${codificarPayloadChi(payload)}`;
+    }
+
+    function renderizarQrCode(url) {
+      ultimoLinkQr = url;
+      const container = document.getElementById("qrcodeContainer");
+      container.innerHTML = "";
+      new QRCode(container, {
+        text: url,
+        width: 300,
+        height: 300,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    }
+
+    function copiarLinkChi() {
+      if (!ultimoLinkQr) return;
+      navigator.clipboard.writeText(ultimoLinkQr).then(() => {
+        alert("Link da CHI (QR Code) copiado!");
+      }).catch(() => {
+        prompt("Copie o link da CHI:", ultimoLinkQr);
+      });
+    }
+
+    function limparParametroUrl() {
+      const baseUrl = window.location.href.split("?")[0].split("#")[0];
+      window.location.href = baseUrl;
+    }
+
+    function detectarCabecalho(matrix) {
+      const pistas = ["colaborador", "nome", "funcionario", "matricula", "treinamento", "curso", "cargo", "setor", "data", "validade", "vencimento", "aso"];
+      let melhorIdx = 0;
+      let melhorScore = -1;
+
+      const limite = Math.min(matrix.length, 15);
+      for (let i = 0; i < limite; i++) {
+        const linha = matrix[i] || [];
+        let score = 0;
+        for (const cel of linha) {
+          const n = normalizar(cel);
+          if (!n) continue;
+          if (pistas.some(p => n.includes(p))) score++;
+        }
+        if (score > melhorScore) {
+          melhorScore = score;
+          melhorIdx = i;
+        }
+      }
+      return melhorIdx;
+    }
+
+    function preencherSelectColunas(selectId, headers, candidatas, opcional = true) {
+      const sel = document.getElementById(selectId);
+      const opcoes = [];
+      if (opcional) opcoes.push(`<option value="-1">-- Não usar --</option>`);
+
+      headers.forEach((h, idx) => {
+        const rotulo = String(h || "").trim() || `Coluna ${idx + 1}`;
+        opcoes.push(`<option value="${idx}">${rotulo}</option>`);
+      });
+      sel.innerHTML = opcoes.join("");
+
+      let escolhido = "-1";
+      for (let idx = 0; idx < headers.length; idx++) {
+        const n = normalizar(headers[idx]);
+        if (!n) continue;
+        if (candidatas.some(c => n === c || n.includes(c))) {
+          escolhido = String(idx);
+          break;
+        }
+      }
+      if (escolhido === "-1" && !opcional && headers.length > 0) {
+        escolhido = "0";
+      }
+      sel.value = escolhido;
+    }
+
+    function carregarAbaParaMapeamento(nomeAba) {
+      const ws = workbookAtual.Sheets[nomeAba];
+      const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+      if (!matrix.length) {
+        tabelaBrutaAba = [];
+        document.getElementById("mappingPanel").style.display = "none";
+        document.getElementById("btnApplyImport").disabled = true;
+        setStatus(`A aba "<strong>${nomeAba}</strong>" está vazia.`);
+        return;
+      }
+
+      const headerIdx = detectarCabecalho(matrix);
+      const headers = (matrix[headerIdx] || []).map((h, i) => String(h || "").trim() || `Coluna ${i + 1}`);
+      tabelaBrutaAba = matrix.slice(headerIdx + 1);
+
+      preencherSelectColunas("mapMatricula", headers, ["matricula", "mat", "registro", "id", "cracha"], true);
+      preencherSelectColunas("mapColaborador", headers, ["colaborador", "nome", "funcionario", "empregado", "trabalhador"], false);
+      preencherSelectColunas("mapCargo", headers, ["cargo", "funcao", "ocupacao"], true);
+      preencherSelectColunas("mapSetor", headers, ["setor", "area", "departamento", "unidade", "centrodecusto"], true);
+      preencherSelectColunas("mapTreinamento", headers, ["treinamento", "curso", "capacitacao", "nr", "norma", "assunto"], false);
+      preencherSelectColunas("mapDataReal", headers, ["datarealizacao", "realizacaodata", "data", "dtconclusao", "conclusao", "realizacao"], true);
+      preencherSelectColunas("mapValidade", headers, ["validademeses", "meses", "validade", "periodicidade"], true);
+      preencherSelectColunas("mapVencimento", headers, ["datavencimento", "vencimento", "validadeate", "expiracao", "venceem"], true);
+      preencherSelectColunas("mapAsoData", headers, ["dataaso", "asodata", "exameaso", "aso"], true);
+      preencherSelectColunas("mapAsoVenc", headers, ["vencimentoaso", "asovencimento", "validadeaso"], true);
+
+      document.getElementById("mappingPanel").style.display = "grid";
+      document.getElementById("btnApplyImport").disabled = false;
+      setStatus(`Aba "<strong>${nomeAba}</strong>" pronta (${tabelaBrutaAba.length} linhas de dados). Confira o mapeamento e clique em <strong>Importar Dados</strong>.`);
+    }
+
+    async function executarImportacao() {
+      const colMat = Number(document.getElementById("mapMatricula").value);
+      const colColab = Number(document.getElementById("mapColaborador").value);
+      const colCargo = Number(document.getElementById("mapCargo").value);
+      const colSetor = Number(document.getElementById("mapSetor").value);
+      const colTrein = Number(document.getElementById("mapTreinamento").value);
+      const colData = Number(document.getElementById("mapDataReal").value);
+      const colVal = Number(document.getElementById("mapValidade").value);
+      const colVenc = Number(document.getElementById("mapVencimento").value);
+      const colAsoData = Number(document.getElementById("mapAsoData").value);
+      const colAsoVenc = Number(document.getElementById("mapAsoVenc").value);
+      const modo = document.getElementById("importMode").value;
+
+      const importados = [];
+      let ignorados = 0;
+
+      for (const row of tabelaBrutaAba) {
+        if (!Array.isArray(row) || row.every(c => String(c || "").trim() === "")) {
+          ignorados++;
+          continue;
+        }
+        const colaborador = colColab >= 0 ? String(row[colColab] || "").trim() : "";
+        const treinamento = colTrein >= 0 ? String(row[colTrein] || "").trim() : "";
+
+        if (!colaborador || !treinamento) {
+          ignorados++;
+          continue;
+        }
+
+        const matricula = colMat >= 0 ? String(row[colMat] || "").trim() : "";
+        const cargoParte = colCargo >= 0 ? String(row[colCargo] || "").trim() : "";
+        const setorParte = colSetor >= 0 ? String(row[colSetor] || "").trim() : "";
+        const cargo = [cargoParte, setorParte].filter(Boolean).join(" / ");
+
+        const dtReal = colData >= 0 ? parseDataFlexivel(row[colData]) : null;
+        const dtVenc = colVenc >= 0 ? parseDataFlexivel(row[colVenc]) : null;
+        const dtAso = colAsoData >= 0 ? parseDataFlexivel(row[colAsoData]) : null;
+        const dtAsoVenc = colAsoVenc >= 0 ? parseDataFlexivel(row[colAsoVenc]) : null;
+
+        let validadeMeses = 12;
+        if (colVal >= 0) {
+          const num = Number(String(row[colVal] || "").replace(/[^\d.]/g, ""));
+          if (num > 0) validadeMeses = num;
+        }
+
+        importados.push({
+          matricula,
+          colaborador,
+          cargo,
+          treinamento,
+          dataRealizacao: dtReal ? toIsoDate(dtReal) : "",
+          validadeMeses,
+          vencimentoDireto: dtVenc ? toIsoDate(dtVenc) : null,
+          asoData: dtAso ? toIsoDate(dtAso) : "",
+          asoVenc: dtAsoVenc ? toIsoDate(dtAsoVenc) : ""
+        });
+      }
+
+      if (!importados.length) {
+        setStatus("Nenhum registro válido encontrado com as colunas selecionadas. Ajuste o mapeamento e tente novamente.");
+        return;
+      }
+
+      let listaFinal = [];
+      if (modo === "replace") {
+        listaFinal = importados;
+      } else {
+        const chaveItem = x => `${normalizar(x.matricula)}|${normalizar(x.colaborador)}|${normalizar(x.treinamento)}|${x.dataRealizacao}`;
+        const existentes = new Set(registros.map(chaveItem));
+        const novos = importados.filter(x => !existentes.has(chaveItem(x)));
+        listaFinal = [...registros, ...novos];
+      }
+
+      await substituirTodosNoBanco(listaFinal);
+      renderAll();
+      setStatus(`Salvo no banco IndexedDB: <strong>${importados.length}</strong> linha(s) processada(s), <strong>${ignorados}</strong> ignorada(s). Total no banco: <strong>${registros.length}</strong>.`);
+    }
+
+    function renderGerenciamento() {
+      const termo = document.getElementById("searchInput").value.toLowerCase().trim();
+      const statusSel = document.getElementById("statusFilter").value;
+
+      const enriquecidos = registros.map(r => {
+        const venc = calcularVencimento(r);
+        const st = avaliarStatus(venc);
+        return { ...r, venc, st };
+      });
+
+      document.getElementById("kpiTotal").textContent = enriquecidos.length;
+      document.getElementById("kpiOk").textContent = enriquecidos.filter(x => x.st.code === "OK").length;
+      document.getElementById("kpiWarn").textContent = enriquecidos.filter(x => x.st.code === "WARN").length;
+      document.getElementById("kpiBad").textContent = enriquecidos.filter(x => x.st.code === "BAD").length;
+
+      const filtrados = enriquecidos.filter(item => {
+        const matchTexto = !termo ||
+          item.colaborador.toLowerCase().includes(termo) ||
+          item.matricula.toLowerCase().includes(termo) ||
+          item.treinamento.toLowerCase().includes(termo);
+        const matchStatus = statusSel === "ALL" || item.st.code === statusSel;
+        return matchTexto && matchStatus;
+      });
+
+      const tbody = document.getElementById("tbodyTreinamentos");
+      tbody.innerHTML = filtrados.map(item => `
+        <tr>
+          <td>${item.matricula || "-"}</td>
+          <td><strong>${item.colaborador}</strong></td>
+          <td>${item.cargo || "-"}</td>
+          <td>${item.treinamento}</td>
+          <td>${formatarData(parseDataFlexivel(item.dataRealizacao))}</td>
+          <td>${formatarData(item.venc)}</td>
+          <td><span class="badge ${item.st.code.toLowerCase()}">${item.st.label}</span></td>
+          <td style="display:flex; gap:0.35rem;">
+            <button class="btn" style="padding:0.3rem 0.6rem; font-size:0.78rem;" onclick="abrirChiDoRegistro('${item.matricula}', '${item.colaborador.replace(/'/g, "\\'")}')">CHI / QR</button>
+            <button class="btn btn-secondary" style="padding:0.3rem 0.6rem; font-size:0.78rem;" onclick="removerRegistro(${item.id})">Excluir</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="8" style="text-align:center; color:var(--muted);">Nenhum treinamento encontrado.</td></tr>`;
+    }
+
+    function abrirChiDoRegistro(matricula, colaborador) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.querySelector('.tab-btn[data-tab="carteira"]').classList.add("active");
+      document.getElementById("view-carteira").classList.add("active");
+      renderCarteira(`${matricula}||${colaborador}`);
+    }
+
+    async function removerRegistro(id) {
+      await excluirRegistroNoBanco(id);
+      renderAll();
+    }
+
+    function renderAsoBox(asoData, asoVenc) {
+      const dtAso = parseDataFlexivel(asoData);
+      const dtAsoVenc = parseDataFlexivel(asoVenc);
+      document.getElementById("badgeAsoReal").textContent = dtAso ? `Realizado em ${formatarData(dtAso)}` : "Não informado";
+      document.getElementById("badgeAsoVenc").textContent = dtAsoVenc ? formatarData(dtAsoVenc) : "-";
+
+      const statusEl = document.getElementById("badgeAsoStatus");
+      if (!dtAsoVenc) {
+        statusEl.className = "badge warn";
+        statusEl.textContent = "Sem vencimento";
+      } else {
+        const st = avaliarStatus(dtAsoVenc, "Apto / Válido");
+        statusEl.className = `badge ${st.code.toLowerCase()}`;
+        statusEl.textContent = st.label;
+      }
+    }
+
+    function renderCarteira(forcarChave = null) {
+      if (modoQrPublico && dadosQrPublico) {
+        const d = dadosQrPublico;
+        const itens = (d.t || []).map(t => {
+          const venc = parseDataFlexivel(t.v);
+          const st = avaliarStatus(venc);
+          return { treinamento: t.n, dataRealizacao: t.d, venc, st };
+        });
+        const validosCount = itens.filter(i => i.st.code === "OK").length;
+        const iniciais = (d.n || "").split(" ").filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
+
+        document.getElementById("badgeAvatar").textContent = iniciais || "CB";
+        document.getElementById("badgeNome").textContent = d.n || "-";
+        document.getElementById("badgeMatricula").textContent = d.m || "-";
+        document.getElementById("badgeCargo").textContent = d.c || "-";
+        document.getElementById("badgeResumo").textContent = `${validosCount} de ${itens.length} válidos`;
+        document.getElementById("badgeEmissao").textContent = `Acesso via QR Code`;
+
+        renderAsoBox(d.aD, d.aV);
+
+        document.getElementById("tbodyCarteira").innerHTML = itens.map(item => `
+          <tr>
+            <td><strong>${item.treinamento}</strong></td>
+            <td>${formatarData(parseDataFlexivel(item.dataRealizacao))}</td>
+            <td>${formatarData(item.venc)}</td>
+            <td><span class="badge ${item.st.code.toLowerCase()}">${item.st.label}</span></td>
+          </tr>
+        `).join("") || `<tr><td colspan="4" style="text-align:center; color:var(--muted);">Nenhum treinamento registrado.</td></tr>`;
+        return;
+      }
+
+      const mapaColab = new Map();
+      registros.forEach(r => {
+        const chave = `${r.matricula}||${r.colaborador}`;
+        if (!mapaColab.has(chave)) {
+          mapaColab.set(chave, { matricula: r.matricula, colaborador: r.colaborador, cargo: r.cargo });
+        }
+      });
+
+      const select = document.getElementById("selectColaborador");
+      const valorAtual = forcarChave || select.value;
+      const lista = Array.from(mapaColab.values());
+
+      select.innerHTML = lista.map(c =>
+        `<option value="${c.matricula}||${c.colaborador}">${c.matricula ? c.matricula + " - " : ""}${c.colaborador}</option>`
+      ).join("");
+
+      if (valorAtual && lista.some(c => `${c.matricula}||${c.colaborador}` === valorAtual)) {
+        select.value = valorAtual;
+      }
+
+      const selecionado = lista.find(c => `${c.matricula}||${c.colaborador}` === select.value) || lista[0];
+      const tbody = document.getElementById("tbodyCarteira");
+
+      if (!selecionado) {
+        document.getElementById("badgeNome").textContent = "Nenhum colaborador";
+        tbody.innerHTML = "";
+        return;
+      }
+
+      const itensColab = registros
+        .filter(r => r.matricula === selecionado.matricula && r.colaborador === selecionado.colaborador)
+        .map(r => {
+          const venc = calcularVencimento(r);
+          const st = avaliarStatus(venc);
+          return { ...r, venc, st };
+        });
+
+      const asoRef = itensColab.find(i => i.asoData || i.asoVenc) || {};
+      const validosCount = itensColab.filter(i => i.st.code === "OK").length;
+      const iniciais = selecionado.colaborador.split(" ").filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
+
+      document.getElementById("badgeAvatar").textContent = iniciais || "CB";
+      document.getElementById("badgeNome").textContent = selecionado.colaborador;
+      document.getElementById("badgeMatricula").textContent = selecionado.matricula || "-";
+      document.getElementById("badgeCargo").textContent = selecionado.cargo || "-";
+      document.getElementById("badgeResumo").textContent = `${validosCount} de ${itensColab.length} válidos`;
+      document.getElementById("badgeEmissao").textContent = `Emitido em ${new Date().toLocaleDateString("pt-BR")}`;
+
+      renderAsoBox(asoRef.asoData, asoRef.asoVenc);
+
+      const urlChi = gerarUrlChi(selecionado, itensColab, asoRef.asoData, asoRef.asoVenc);
+      renderizarQrCode(urlChi);
+
+      tbody.innerHTML = itensColab.map(item => `
+        <tr>
+          <td><strong>${item.treinamento}</strong></td>
+          <td>${formatarData(parseDataFlexivel(item.dataRealizacao))}</td>
+          <td>${formatarData(item.venc)}</td>
+          <td><span class="badge ${item.st.code.toLowerCase()}">${item.st.label}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderAll() {
+      renderGerenciamento();
+      renderCarteira();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`view-${btn.dataset.tab}`).classList.add("active");
+        if (btn.dataset.tab === "carteira") renderCarteira();
+      });
+    });
+
+    document.getElementById("excelFile").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = new Uint8Array(ev.target.result);
+          workbookAtual = XLSX.read(data, { type: "array", cellDates: true });
+          const selectSheet = document.getElementById("sheetSelect");
+          selectSheet.disabled = false;
+          selectSheet.innerHTML = workbookAtual.SheetNames.map(s => `<option value="${s}">${s}</option>`).join("");
+          carregarAbaParaMapeamento(workbookAtual.SheetNames[0]);
+        } catch (err) {
+          setStatus("Erro ao ler o arquivo. Confirme se é um arquivo .xlsx, .xls ou .csv válido.");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    document.getElementById("sheetSelect").addEventListener("change", e => {
+      carregarAbaParaMapeamento(e.target.value);
+    });
+
+    document.getElementById("btnApplyImport").addEventListener("click", executarImportacao);
+
+    document.getElementById("formAdd").addEventListener("submit", async e => {
+      e.preventDefault();
+      const matricula = document.getElementById("inMatricula").value.trim();
+      const colaborador = document.getElementById("inColaborador").value.trim();
+      const asoData = document.getElementById("inAsoData").value;
+      const asoVenc = document.getElementById("inAsoVenc").value;
+
+      await inserirRegistroNoBanco({
+        matricula,
+        colaborador,
+        cargo: document.getElementById("inCargoSetor").value.trim(),
+        treinamento: document.getElementById("inTreinamento").value.trim(),
+        dataRealizacao: document.getElementById("inData").value,
+        validadeMeses: Number(document.getElementById("inValidade").value),
+        vencimentoDireto: null,
+        asoData,
+        asoVenc
+      });
+
+      e.target.reset();
+      document.getElementById("inValidade").value = 12;
+      renderGerenciamento();
+      setStatus(`Registro salvo permanentemente no banco IndexedDB (${registros.length} no total).`);
+      abrirChiDoRegistro(matricula, colaborador);
+    });
+
+    document.getElementById("btnExportXlsx").addEventListener("click", () => {
+      const linhas = registros.map(r => ({
+        matricula: r.matricula,
+        colaborador: r.colaborador,
+        cargo_setor: r.cargo,
+        treinamento: r.treinamento,
+        data_realizacao: r.dataRealizacao,
+        validade_meses: r.validadeMeses,
+        data_vencimento: toIsoDate(calcularVencimento(r)),
+        data_aso: r.asoData || "",
+        vencimento_aso: r.asoVenc || ""
+      }));
+      const ws = XLSX.utils.json_to_sheet(linhas);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Treinamentos");
+      XLSX.writeFile(wb, "matriz_treinamento_atualizada.xlsx");
+    });
+
+    document.getElementById("btnBackupJson").addEventListener("click", () => {
+      const dadosLimpos = registros.map(r => {
+        const copia = { ...r };
+        delete copia.id;
+        return copia;
+      });
+      const blob = new Blob([JSON.stringify(dadosLimpos, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `backup_treinamentos_chi_${toIsoDate(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("btnRestoreJson").addEventListener("click", () => {
+      document.getElementById("restoreJsonFile").click();
+    });
+
+    document.getElementById("restoreJsonFile").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed)) throw new Error("Formato inválido");
+          await substituirTodosNoBanco(parsed);
+          renderAll();
+          setStatus(`Backup restaurado no banco IndexedDB (${registros.length} registro(s)).`);
+        } catch (err) {
+          setStatus("Erro ao restaurar backup .JSON. Verifique se o arquivo é válido.");
+        }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("btnResetDemo").addEventListener("click", async () => {
+      await substituirTodosNoBanco(DADOS_DEMO);
+      renderAll();
+      setStatus("Dados de exemplo salvos no banco IndexedDB.");
+    });
+
+    document.getElementById("searchInput").addEventListener("input", renderGerenciamento);
+    document.getElementById("statusFilter").addEventListener("change", renderGerenciamento);
+    document.getElementById("selectColaborador").addEventListener("change", () => renderCarteira());
+
+    async function iniciarAplicacao() {
+      const params = new URLSearchParams(window.location.search);
+      const chiParam = params.get("chi");
+      if (chiParam) {
+        try {
+          dadosQrPublico = decodificarPayloadChi(chiParam);
+          modoQrPublico = true;
+          document.body.classList.add("qr-page-mode");
+          document.getElementById("publicBanner").style.display = "flex";
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+          document.querySelector('.tab-btn[data-tab="carteira"]').classList.add("active");
+          document.getElementById("view-carteira").classList.add("active");
+        } catch (err) {
+          console.error("QR Code inválido:", err);
+        }
+      }
+
+      await abrirBanco();
+      registros = await lerTodosDoBanco();
+
+      // Migra dados antigos do localStorage caso existam e o IndexedDB ainda esteja vazio
+      if (!registros.length) {
+        const legadoRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legadoRaw) {
+          try {
+            const legadoLista = JSON.parse(legadoRaw);
+            if (Array.isArray(legadoLista) && legadoLista.length) {
+              await substituirTodosNoBanco(legadoLista);
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (!registros.length && !modoQrPublico) {
+        await substituirTodosNoBanco(DADOS_DEMO);
+      }
+
+      renderAll();
+      if (!modoQrPublico) {
+        setStatus(`Banco IndexedDB pronto (${registros.length} registro(s) salvos permanentemente neste navegador).`);
+      }
+    }
+
+    iniciarAplicacao();
+  </script>
+</body>
+</html>
