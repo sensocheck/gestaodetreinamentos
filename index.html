@@ -509,6 +509,7 @@
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
             <button class="btn" id="btnApplyImport" disabled>Importar Dados</button>
             <button class="btn btn-secondary" id="btnSyncSheets">Sincronizar Sheets</button>
+            <button class="btn btn-secondary" id="btnClearCache">Limpar Cache</button>
             <button class="btn btn-secondary" id="btnExportXlsx">Exportar .XLSX</button>
             <button class="btn btn-secondary" id="btnBackupJson">Backup .JSON</button>
             <button class="btn btn-secondary" id="btnRestoreJson">Restaurar .JSON</button>
@@ -781,7 +782,7 @@
       }
     });
 
-    const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbzsysxPUDI7uE1J2nCBIpQBnSG7JimBCAtUyibaA_gIqi2Wl7i49EKRiUJjSB1Y4X53Hw/exec";
+    const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbwSepeZjTuzD_C4WUjHDTFNWoQJ2PpeZSBgN6AAx9JChnocT9UUH06K2hC6iQh8aY9moQ/exec";
     const SESSION_KEY = "chi_auth_user";
 
     const DB_NAME = "GestaoTreinamentosDB";
@@ -1687,6 +1688,21 @@
       document.getElementById("searchInput").addEventListener("input", renderGerenciamento);
       document.getElementById("statusFilter").addEventListener("change", renderGerenciamento);
       document.getElementById("selectColaborador").addEventListener("change", () => renderCarteira());
+
+      const btnClearCache = document.getElementById("btnClearCache");
+      if (btnClearCache) {
+        btnClearCache.addEventListener("click", async () => {
+          try {
+            localStorage.removeItem(SESSION_KEY);
+            await salvarCacheLocal([]);
+            registros = [];
+            renderAll();
+            setStatus("Cache local e sessão removidos. Clique em <strong>Sincronizar Sheets</strong> ou faça login novamente.");
+          } catch (err) {
+            setStatus(`Erro ao limpar cache: ${err.message}`);
+          }
+        });
+      }
     }
 
     async function iniciarAplicacao() {
