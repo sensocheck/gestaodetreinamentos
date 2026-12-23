@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Importação & Gestão de Treinamentos — CHI</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --surface: #ffffff;
+      --primary: #1e3a8a;
+      --primary-hover: #172554;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+      --orange-bg: #ffedd5;
+      --orange-text: #9a3412;
+      --bad-bg: #fee2e2;
+      --bad-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; }
+
+    /* Fallback de erro global (evita tela branca silenciosa) */
+    #fatalErrorBanner {
+      display: none;
+      background: #fee2e2;
+      color: #991b1b;
+      border-bottom: 2px solid #dc2626;
+      padding: 0.85rem 1.25rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    /* Tela de Login */
+    #loginScreen {
+      min-height: 100vh;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 2rem 1.75rem;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+    }
+    .login-card h2 { color: var(--primary); font-size: 1.35rem; margin-bottom: 0.25rem; }
+    .login-card p { color: var(--muted); font-size: 0.88rem; margin-bottom: 1.25rem; }
+    .login-error {
+      display: none;
+      background: var(--bad-bg);
+      color: var(--bad-text);
+      font-size: 0.82rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 8px;
+      margin-bottom: 0.85rem;
+      font-weight: 600;
+    }
+    .login-divider {
+      text-align: center;
+      margin: 1rem 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Mostra o shell por padrão para nunca ficar tela branca */
+    #appShell { display: block; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 1rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    header h1 { font-size: 1.2rem; font-weight: 700; }
+    .nav-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+
+    .tab-btn {
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 0.5rem 0.9rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
+    .tab-btn.active { background: #fff; color: var(--primary); }
+    .user-chip {
+      font-size: 0.82rem;
+      background: rgba(255,255,255,0.12);
+      padding: 0.4rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .container { max-width: 1200px; margin: 1.5rem auto; padding: 0 1rem; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    .grid-import {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+      align-items: end;
+    }
+
+    .grid-map {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px dashed var(--border);
+    }
+
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem; }
+    input, select {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+
+    button.btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    button.btn:hover { background: var(--primary-hover); }
+    button.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.btn-secondary { background: #e2e8f0; color: var(--text); }
+    button.btn-secondary:hover { background: #cbd5e1; }
+    button.btn-danger { background: var(--bad-bg); color: var(--bad-text); }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; }
+    .kpi .num { font-size: 1.6rem; font-weight: 800; margin-top: 0.2rem; }
+    .kpi .sub { font-size: 0.78rem; color: var(--muted); margin-top: 0.15rem; }
+
+    .highlight-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .highlight-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--primary);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+    }
+    .highlight-card.ok { border-left-color: #16a34a; }
+    .highlight-card.bad { border-left-color: #dc2626; }
+    .highlight-card small { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .highlight-card .area-name { font-size: 1.2rem; font-weight: 800; margin-top: 0.25rem; }
+    .highlight-card .area-meta { font-size: 0.84rem; color: var(--muted); margin-top: 0.15rem; }
+
+    .alert-pills {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.9rem;
+    }
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      padding: 0.4rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      align-items: center;
+    }
+    .filters > * { flex: 1 1 200px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 0.7rem 0.65rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; color: var(--muted); font-weight: 700; }
+    .table-wrap { overflow-x: auto; }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge.orange { background: var(--orange-bg); color: var(--orange-text); }
+    .badge.bad { background: var(--bad-bg); color: var(--bad-text); }
+
+    .bar-bg {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 90px;
+    }
+    .bar-fill { height: 100%; background: #16a34a; }
+
+    .carteira-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: end;
+      margin-bottom: 1.25rem;
+    }
+    .carteira-controls > div { flex: 1 1 260px; }
+
+    .badge-card {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #fff;
+      border: 2px solid var(--primary);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    .badge-header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .badge-header small { text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; font-weight: 700; }
+    .badge-header h2 { font-size: 1.35rem; margin-top: 0.15rem; }
+
+    .badge-body { padding: 1.5rem; }
+    .colab-summary {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      padding-bottom: 1.25rem;
+      margin-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: #dbeafe;
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.6rem;
+      flex: 1;
+    }
+    .meta-item span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .meta-item strong { font-size: 0.92rem; }
+
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2cm;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    #qrcodeContainer {
+      width: 2.5cm;
+      height: 2.5cm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #qrcodeContainer img,
+    #qrcodeContainer canvas {
+      width: 2.5cm !important;
+      height: 2.5cm !important;
+      display: block;
+    }
+
+    .qr-box small {
+      font-size: 0.65rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.1;
+    }
+
+    .aso-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+      margin-bottom: 1.25rem;
+    }
+    .aso-info { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+    .aso-info div span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .aso-info div strong { font-size: 0.92rem; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.75rem;
+      align-items: end;
+    }
+
+    .status-box {
+      margin-top: 0.75rem;
+      font-size: 0.84rem;
+      color: var(--muted);
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 0.6rem 0.8rem;
+      border-radius: 8px;
+    }
+
+    .public-banner {
+      display: flex;
+      background: #dbeafe;
+      color: #1e3a8a;
+      border: 1px solid #93c5fd;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .section-divider {
+      margin: 1.5rem 0 1rem;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--primary);
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 0.35rem;
+    }
+
+    body.qr-page-mode #loginScreen,
+    body.qr-page-mode header .nav-tabs,
+    body.qr-page-mode #panelImport,
+    body.qr-page-mode #view-gerenciamento,
+    body.qr-page-mode #view-usuarios,
+    body.qr-page-mode .carteira-controls,
+    body.qr-page-mode .qr-box {
+      display: none !important;
+    }
+    body.qr-page-mode #appShell { display: block !important; }
+
+    @media print {
+      #fatalErrorBanner, #loginScreen, header, .card.no-print, .carteira-controls, .no-print, .public-banner { display: none !important; }
+      body { background: #fff; }
+      #appShell { display: block !important; }
+      .badge-card { box-shadow: none; max-width: 100%; border-width: 1px; }
+      #qrcodeContainer,
+      #qrcodeContainer img,
+      #qrcodeContainer canvas {
+        width: 2.5cm !important;
+        height: 2.5cm !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="fatalErrorBanner"></div>
+
+  <!-- TELA DE LOGIN -->
+  <div id="loginScreen">
+    <div class="login-card">
+      <h2>Gestão de Treinamentos & CHI</h2>
+      <p>Área restrita para analistas e administradores.</p>
+      <div id="loginError" class="login-error"></div>
+      <form id="formLogin">
+        <div style="margin-bottom:0.85rem;">
+          <label for="loginUser">Usuário</label>
+          <input type="text" id="loginUser" required autocomplete="username" placeholder="Ex: admin" />
+        </div>
+        <div style="margin-bottom:1.1rem;">
+          <label for="loginPass">Senha</label>
+          <input type="password" id="loginPass" required autocomplete="current-password" placeholder="••••••" />
+        </div>
+        <button type="submit" class="btn" id="btnLogin" style="width:100%;">Entrar</button>
+      </form>
+      <div class="login-divider">— ou acesso público —</div>
+      <button type="button" class="btn btn-secondary" style="width:100%;" onclick="entrarModoPublicoChi()">Consultar CHI (Sem login)</button>
+    </div>
+  </div>
+
+  <!-- SISTEMA PRINCIPAL -->
+  <div id="appShell">
+    <header>
+      <h1>Importação & Gestão de Treinamentos</h1>
+      <div class="nav-tabs">
+        <button class="tab-btn" data-tab="gerenciamento" id="tabGerenciamento" style="display:none;">Lançamento de Treinamentos</button>
+        <button class="tab-btn active" data-tab="carteira" id="tabCarteira">Carteira (CHI)</button>
+        <button class="tab-btn" data-tab="usuarios" id="tabUsuarios" style="display:none;">Indicadores & Admin</button>
+        <span class="user-chip" id="userChip">Acesso público (CHI)</span>
+        <button class="tab-btn" id="btnAuthAction" onclick="acaoAuthHeader()">Fazer Login</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div id="publicBanner" class="public-banner">
+        <span>Consulta pública da CHI — Treinamentos (NRs) e ASO do colaborador.</span>
+        <button class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.8rem;" onclick="acaoAuthHeader()">Entrar como Analista / Admin</button>
+      </div>
+
+      <!-- PAINEL DE IMPORTAÇÃO (SOMENTE ANALISTA E ADMIN) -->
+      <section class="card no-print" id="panelImport" style="display:none;">
+        <h2 style="font-size:1rem; margin-bottom:0.75rem;">Importar Planilha (.xlsx, .xls, .csv) & Sincronização Google Sheets</h2>
+        <div class="grid-import">
+          <div>
+            <label for="excelFile">1. Escolher Arquivo da Planilha</label>
+            <input type="file" id="excelFile" accept=".xlsx,.xls,.csv" />
+          </div>
+          <div>
+            <label for="sheetSelect">2. Aba da Planilha</label>
+            <select id="sheetSelect" disabled>
+              <option value="">Aguardando arquivo...</option>
+            </select>
+          </div>
+          <div>
+            <label for="importMode">3. Modo de Importação</label>
+            <select id="importMode">
+              <option value="replace">Substituir dados atuais</option>
+              <option value="merge">Mesclar (manter atuais e adicionar novos)</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button class="btn" id="btnApplyImport" disabled>Importar Dados</button>
+            <button class="btn btn-secondary" id="btnSyncSheets">Sincronizar Sheets</button>
+            <button class="btn btn-secondary" id="btnExportXlsx">Exportar .XLSX</button>
+            <button class="btn btn-secondary" id="btnBackupJson">Backup .JSON</button>
+            <button class="btn btn-secondary" id="btnRestoreJson">Restaurar .JSON</button>
+            <input type="file" id="restoreJsonFile" accept=".json,application/json" style="display:none;" />
+          </div>
+        </div>
+
+        <div id="mappingPanel" class="grid-map" style="display:none;">
+          <div><label for="mapMatricula">Coluna: Matrícula</label><select id="mapMatricula"></select></div>
+          <div><label for="mapColaborador">Coluna: Colaborador *</label><select id="mapColaborador"></select></div>
+          <div><label for="mapCargo">Coluna: Cargo</label><select id="mapCargo"></select></div>
+          <div><label for="mapSetor">Coluna: Setor</label><select id="mapSetor"></select></div>
+          <div><label for="mapTreinamento">Coluna: Treinamento *</label><select id="mapTreinamento"></select></div>
+          <div><label for="mapDataReal">Coluna: Data Realização</label><select id="mapDataReal"></select></div>
+          <div><label for="mapValidade">Coluna: Validade (meses)</label><select id="mapValidade"></select></div>
+          <div><label for="mapVencimento">Coluna: Data Vencimento (opcional)</label><select id="mapVencimento"></select></div>
+          <div><label for="mapAsoData">Coluna: Data do ASO (opcional)</label><select id="mapAsoData"></select></div>
+          <div><label for="mapAsoVenc">Coluna: Vencimento do ASO (opcional)</label><select id="mapAsoVenc"></select></div>
+        </div>
+
+        <div id="statusMsg" class="status-box">
+          Conectando ao Google Sheets + cache local...
+        </div>
+      </section>
+
+      <!-- ABA 1: LANÇAMENTO DE TREINAMENTOS (ANALISTA E ADMIN) -->
+      <section id="view-gerenciamento" class="view">
+        <div class="kpis">
+          <div class="kpi"><div>Total de Registros</div><div class="num" id="kpiTotal">0</div></div>
+          <div class="kpi"><div>Válidos</div><div class="num" id="kpiOk" style="color:var(--ok-text)">0</div></div>
+          <div class="kpi"><div>A Vencer (30 dias)</div><div class="num" id="kpiWarn" style="color:var(--warn-text)">0</div></div>
+          <div class="kpi"><div>Vencidos</div><div class="num" id="kpiBad" style="color:var(--bad-text)">0</div></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem; font-size:1rem;">Cadastrar Colaborador / Treinamento (Salva no Sheets & Gera QR Code)</h3>
+          <form id="formAdd" class="form-grid">
+            <div><label>Matrícula</label><input type="text" id="inMatricula" placeholder="Ex: 28747" /></div>
+            <div><label>Colaborador</label><input type="text" id="inColaborador" required placeholder="Nome completo" /></div>
+            <div><label>Cargo / Setor</label><input type="text" id="inCargoSetor" placeholder="Ex: Motorista / Logística" /></div>
+            <div><label>Treinamento (NR)</label><input type="text" id="inTreinamento" required placeholder="Ex: NR-11 Empilhadeira" /></div>
+            <div><label>Data de Realização</label><input type="date" id="inData" required /></div>
+            <div><label>Validade (meses)</label><input type="number" id="inValidade" min="1" max="120" value="12" required /></div>
+            <div><label>Data do ASO (opcional)</label><input type="date" id="inAsoData" /></div>
+            <div><label>Vencimento do ASO (opcional)</label><input type="date" id="inAsoVenc" /></div>
+            <div><button type="submit" class="btn" style="width:100%;">Salvar & Gerar QR</button></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="filters">
+            <input type="search" id="searchInput" placeholder="Buscar por colaborador, matrícula ou treinamento..." />
+            <select id="statusFilter">
+              <option value="ALL">Todos os status</option>
+              <option value="OK">Válido</option>
+              <option value="WARN">A Vencer (até 30 dias)</option>
+              <option value="BAD">Vencido</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Matrícula</th>
+                  <th>Colaborador</th>
+                  <th>Cargo / Setor</th>
+                  <th>Treinamento</th>
+                  <th>Realização</th>
+                  <th>Vencimento</th>
+                  <th>Status</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyTreinamentos"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 2: CARTEIRA CHI (PÚBLICA — QUALQUER PESSOA) -->
+      <section id="view-carteira" class="view active">
+        <div class="carteira-controls no-print">
+          <div>
+            <label for="selectColaborador">Selecionar Colaborador</label>
+            <select id="selectColaborador"></select>
+          </div>
+          <button class="btn btn-secondary" onclick="copiarLinkChi()">Copiar Link do QR Code</button>
+          <button class="btn" onclick="window.print()">Imprimir / Salvar PDF</button>
+        </div>
+
+        <div class="badge-card" id="carteiraCard">
+          <div class="badge-header">
+            <div>
+              <small>Documento Interno de Habilitação — CHI</small>
+              <h2>Carteira de Habilitação de Treinamentos</h2>
+            </div>
+            <div id="badgeEmissao" style="font-size:0.85rem; opacity:0.9;"></div>
+          </div>
+
+          <div class="badge-body">
+            <div class="colab-summary">
+              <div class="avatar" id="badgeAvatar">--</div>
+              <div class="meta-grid">
+                <div class="meta-item"><span>Colaborador</span><strong id="badgeNome">-</strong></div>
+                <div class="meta-item"><span>Matrícula</span><strong id="badgeMatricula">-</strong></div>
+                <div class="meta-item"><span>Cargo / Setor</span><strong id="badgeCargo">-</strong></div>
+                <div class="meta-item"><span>Treinamentos Válidos</span><strong id="badgeResumo">-</strong></div>
+              </div>
+              <div class="qr-box">
+                <div id="qrcodeContainer"></div>
+                <small>Escaneie para abrir<br>CHI + NRs + ASO</small>
+              </div>
+            </div>
+
+            <div class="aso-box">
+              <div class="aso-info">
+                <div><span>Atestado de Saúde Ocupacional (ASO)</span><strong id="badgeAsoReal">Não informado</strong></div>
+                <div><span>Vencimento do ASO</span><strong id="badgeAsoVenc">-</strong></div>
+              </div>
+              <div><span class="badge warn" id="badgeAsoStatus">Sem registro</span></div>
+            </div>
+
+            <h3 style="font-size:0.95rem; margin-bottom:0.65rem;">Treinamentos (NRs), Realização e Vencimento</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Treinamento</th>
+                    <th>Data de Realização</th>
+                    <th>Data de Vencimento</th>
+                    <th>Situação</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyCarteira"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 3: INDICADORES, ALERTAS & ADMINISTRAÇÃO DE USUÁRIOS (SOMENTE ADMIN) -->
+      <section id="view-usuarios" class="view">
+        <div class="section-divider" style="margin-top:0;">Painel de Indicadores de Treinamento</div>
+
+        <div class="kpis">
+          <div class="kpi">
+            <div>Treinamentos Válidos</div>
+            <div class="num" id="indValidos" style="color:var(--ok-text)">0</div>
+            <div class="sub" id="indConformidade">0% de conformidade</div>
+          </div>
+          <div class="kpi">
+            <div>A Vencer (até 45 dias)</div>
+            <div class="num" id="ind45" style="color:var(--warn-text)">0</div>
+            <div class="sub" id="indResumoFaixas">15d: 0 | 30d: 0 | 45d: 0</div>
+          </div>
+          <div class="kpi">
+            <div>Vencidos</div>
+            <div class="num" id="indVencidos" style="color:var(--bad-text)">0</div>
+            <div class="sub" id="indTotalSub">de 0 registros</div>
+          </div>
+          <div class="kpi">
+            <div>Áreas Monitoradas</div>
+            <div class="num" id="indAreasCount">0</div>
+            <div class="sub">extraídas de Cargo / Setor</div>
+          </div>
+        </div>
+
+        <div class="highlight-grid">
+          <div class="highlight-card ok">
+            <small>Área com mais treinamentos válidos</small>
+            <div class="area-name" id="topAreaValidos">-</div>
+            <div class="area-meta" id="topAreaValidosMeta">Sem dados</div>
+          </div>
+          <div class="highlight-card bad">
+            <small>Área com mais treinamentos vencidos</small>
+            <div class="area-name" id="topAreaVencidos">-</div>
+            <div class="area-meta" id="topAreaVencidosMeta">Sem dados</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem; font-size:1rem;">Desempenho por Área / Setor</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Área / Setor</th>
+                  <th>Válidos</th>
+                  <th>A Vencer (45d)</th>
+                  <th>Vencidos</th>
+                  <th>Total</th>
+                  <th>Conformidade</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyAreas"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:0.65rem; font-size:1rem;">Lista de Alertas de Vencimento (15, 30 e 45 dias)</h3>
+          <div class="alert-pills">
+            <button type="button" class="pill-btn active" data-alert="ALL" onclick="filtrarAlertas('ALL')">Todos (≤ 45d e Vencidos)</button>
+            <button type="button" class="pill-btn" data-alert="15" onclick="filtrarAlertas('15')">Até 15 dias</button>
+            <button type="button" class="pill-btn" data-alert="30" onclick="filtrarAlertas('30')">16 a 30 dias</button>
+            <button type="button" class="pill-btn" data-alert="45" onclick="filtrarAlertas('45')">31 a 45 dias</button>
+            <button type="button" class="pill-btn" data-alert="EXPIRED" onclick="filtrarAlertas('EXPIRED')">Já vencidos</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Faixa</th>
+                  <th>Colaborador</th>
+                  <th>Área / Setor</th>
+                  <th>Treinamento</th>
+                  <th>Vencimento</th>
+                  <th>Prazo</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyAlertas"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-divider">Administração de Usuários</div>
+
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem; font-size:1rem;">Cadastrar Novo Usuário</h3>
+          <form id="formAddUser" class="form-grid">
+            <div><label>Usuário (login)</label><input type="text" id="newUsername" required placeholder="Ex: joao.silva" /></div>
+            <div><label>Senha</label><input type="password" id="newPassword" required placeholder="Mínimo 4 caracteres" minlength="4" /></div>
+            <div>
+              <label>Perfil de Acesso</label>
+              <select id="newUserRole">
+                <option value="analista">Analista (Lançamento de Treinamentos + CHI)</option>
+                <option value="admin">Administrador (Acesso total)</option>
+              </select>
+            </div>
+            <div><button type="submit" class="btn" style="width:100%;">Criar Usuário</button></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem; font-size:1rem;">Usuários Cadastrados</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Usuário</th>
+                  <th>Perfil</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyUsuarios"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // Captura global de erros para nunca deixar a página em branco sem aviso
+    window.addEventListener("error", function(e) {
+      var banner = document.getElementById("fatalErrorBanner");
+      if (banner) {
+        banner.style.display = "block";
+        banner.textContent = "Aviso de execução: " + (e.message || "erro inesperado no script.");
+      }
+    });
+
+    const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbzsysxPUDI7uE1J2nCBIpQBnSG7JimBCAtUyibaA_gIqi2Wl7i49EKRiUJjSB1Y4X53Hw/exec";
+    const SESSION_KEY = "chi_auth_user";
+
+    const DB_NAME = "GestaoTreinamentosDB";
+    const DB_VERSION = 1;
+    const STORE_NAME = "registros";
+
+    let dbInstance = null;
+    let registros = [];
+    let usuariosLista = [];
+    let usuarioLogado = null;
+    let workbookAtual = null;
+    let tabelaBrutaAba = [];
+    let ultimoLinkQr = "";
+    let modoQrPublico = false;
+    let dadosQrPublico = null;
+    let filtroAlertaAtual = "ALL";
+
+    // --- Segurança de HTML (evita quebra de tabela ou XSS) ---
+    function esc(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escJs(str) {
+      return String(str == null ? "" : str)
+        .replace(/\\/g, "\\\\")
+        .replace(/'/g, "\\'");
+    }
+
+    // --- Perfis e Permissões ---
+    function perfilAtual() {
+      if (!usuarioLogado) return "publico";
+      const p = String(usuarioLogado.perfil || "").toLowerCase().trim();
+      if (p === "admin" || p === "administrador") return "admin";
+      if (p === "analista" || p === "usuario") return "analista";
+      return "publico";
+    }
+    function podeLancarTreinamentos() {
+      const p = perfilAtual();
+      return p === "admin" || p === "analista";
+    }
+    function isAdmin() {
+      return perfilAtual() === "admin";
+    }
+
+    function ativarAba(tabName) {
+      if (tabName === "gerenciamento" && !podeLancarTreinamentos()) tabName = "carteira";
+      if (tabName === "usuarios" && !isAdmin()) tabName = "carteira";
+
+      document.querySelectorAll(".tab-btn[data-tab]").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+
+      const btn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+      if (btn) btn.classList.add("active");
+      const view = document.getElementById(`view-${tabName}`);
+      if (view) view.classList.add("active");
+
+      try {
+        if (tabName === "carteira") renderCarteira();
+        if (tabName === "usuarios" && isAdmin()) {
+          renderIndicadoresAdmin();
+          carregarUsuarios().catch(err => setStatus(`Aviso ao carregar usuários: ${err.message}`));
+        }
+      } catch (err) {
+        setStatus(`Erro ao exibir aba: ${err.message}`);
+      }
+    }
+
+    function aplicarPermissoesUI() {
+      const logado = Boolean(usuarioLogado);
+      const chip = document.getElementById("userChip");
+      const btnAuth = document.getElementById("btnAuthAction");
+      const banner = document.getElementById("publicBanner");
+
+      document.getElementById("tabGerenciamento").style.display = podeLancarTreinamentos() ? "inline-block" : "none";
+      document.getElementById("panelImport").style.display = podeLancarTreinamentos() ? "block" : "none";
+      document.getElementById("tabUsuarios").style.display = isAdmin() ? "inline-block" : "none";
+
+      if (logado) {
+        chip.textContent = `${usuarioLogado.usuario} (${perfilAtual()})`;
+        btnAuth.textContent = "Sair";
+        btnAuth.style.background = "rgba(239,68,68,0.28)";
+        banner.style.display = "none";
+      } else {
+        chip.textContent = "Acesso público (CHI)";
+        btnAuth.textContent = "Fazer Login";
+        btnAuth.style.background = "rgba(255,255,255,0.18)";
+        banner.style.display = "flex";
+      }
+    }
+
+    function acaoAuthHeader() {
+      if (usuarioLogado) {
+        try { localStorage.removeItem(SESSION_KEY); } catch {}
+        usuarioLogado = null;
+      }
+      mostrarLogin();
+    }
+
+    function entrarModoPublicoChi() {
+      usuarioLogado = null;
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("appShell").style.display = "block";
+      aplicarPermissoesUI();
+      ativarAba("carteira");
+      sincronizarInicial();
+    }
+
+    function mostrarLogin() {
+      document.getElementById("loginScreen").style.display = "flex";
+      document.getElementById("appShell").style.display = "none";
+    }
+
+    function mostrarSistema(abaInicial = "gerenciamento") {
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("appShell").style.display = "block";
+      aplicarPermissoesUI();
+      ativarAba(abaInicial);
+    }
+
+    // --- Cache Local (IndexedDB) ---
+    function abrirBancoLocal() {
+      return new Promise(resolve => {
+        try {
+          if (!("indexedDB" in window)) return resolve(null);
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+            }
+          };
+          req.onsuccess = e => { dbInstance = e.target.result; resolve(dbInstance); };
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    function lerCacheLocal() {
+      return new Promise(resolve => {
+        try {
+          if (!dbInstance) return resolve([]);
+          const tx = dbInstance.transaction(STORE_NAME, "readonly");
+          const req = tx.objectStore(STORE_NAME).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        } catch {
+          resolve([]);
+        }
+      });
+    }
+
+    function salvarCacheLocal(lista) {
+      return new Promise(resolve => {
+        try {
+          if (!dbInstance) return resolve();
+          const tx = dbInstance.transaction(STORE_NAME, "readwrite");
+          const store = tx.objectStore(STORE_NAME);
+          store.clear();
+          for (const item of lista) store.add({ ...item });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    }
+
+    // --- API Google Sheets ---
+    async function postSheets(payload) {
+      const res = await fetch(SHEETS_API_URL, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const texto = await res.text();
+      let json;
+      try { json = JSON.parse(texto); }
+      catch { throw new Error("Apps Script não retornou JSON (verifique implantação 'Qualquer pessoa' e nova versão)."); }
+      if (!res.ok || !json.ok) throw new Error(json.error || `Falha HTTP ${res.status}`);
+      return json;
+    }
+
+    async function lerTodosDoBanco() {
+      const res = await fetch(`${SHEETS_API_URL}?t=${Date.now()}`, { cache: "no-store", redirect: "follow" });
+      const texto = await res.text();
+      let json;
+      try { json = JSON.parse(texto); }
+      catch { throw new Error("Resposta inválida ao ler o Google Sheets."); }
+      if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
+      const lista = Array.isArray(json.data) ? json.data : [];
+      await salvarCacheLocal(lista);
+      return lista;
+    }
+
+    async function carregarUsuarios() {
+      if (!isAdmin()) return;
+      const res = await fetch(`${SHEETS_API_URL}?action=listUsers&t=${Date.now()}`, { cache: "no-store", redirect: "follow" });
+      const texto = await res.text();
+      let json;
+      try { json = JSON.parse(texto); }
+      catch { throw new Error("Resposta inválida ao listar usuários."); }
+      if (!json.ok) throw new Error(json.error || "Erro ao listar usuários.");
+      usuariosLista = json.data || [];
+      renderUsuarios();
+    }
+
+    // --- Indicadores & Alertas (somente Admin) ---
+    function extrairArea(cargoStr) {
+      const s = String(cargoStr || "").trim();
+      if (!s) return "Não informada";
+      if (s.includes("/")) {
+        const partes = s.split("/").map(p => p.trim()).filter(Boolean);
+        return partes[partes.length - 1] || "Não informada";
+      }
+      return s;
+    }
+
+    function calcularDiasParaVencer(vencimentoDt) {
+      if (!vencimentoDt || isNaN(vencimentoDt)) return null;
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+      const alvo = new Date(vencimentoDt.getFullYear(), vencimentoDt.getMonth(), vencimentoDt.getDate());
+      return Math.ceil((alvo - hoje) / 86400000);
+    }
+
+    function filtrarAlertas(faixa) {
+      filtroAlertaAtual = faixa;
+      document.querySelectorAll(".pill-btn[data-alert]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.alert === faixa);
+      });
+      renderIndicadoresAdmin();
+    }
+
+    function renderIndicadoresAdmin() {
+      const enriquecidos = registros.map(r => {
+        const venc = calcularVencimento(r);
+        const dias = calcularDiasParaVencer(venc);
+        const area = extrairArea(r.cargo);
+        return { ...r, venc, dias, area };
+      });
+
+      const total = enriquecidos.length;
+      const validos = enriquecidos.filter(x => x.dias !== null && x.dias >= 0).length;
+      const vencidos = enriquecidos.filter(x => x.dias !== null && x.dias < 0).length;
+      const d15 = enriquecidos.filter(x => x.dias !== null && x.dias >= 0 && x.dias <= 15).length;
+      const d30 = enriquecidos.filter(x => x.dias !== null && x.dias > 15 && x.dias <= 30).length;
+      const d45 = enriquecidos.filter(x => x.dias !== null && x.dias > 30 && x.dias <= 45).length;
+      const ate45 = d15 + d30 + d45;
+      const pct = total > 0 ? Math.round((validos / total) * 100) : 0;
+
+      document.getElementById("indValidos").textContent = validos;
+      document.getElementById("indConformidade").textContent = `${pct}% de conformidade`;
+      document.getElementById("ind45").textContent = ate45;
+      document.getElementById("indResumoFaixas").textContent = `15d: ${d15} | 30d: ${d30} | 45d: ${d45}`;
+      document.getElementById("indVencidos").textContent = vencidos;
+      document.getElementById("indTotalSub").textContent = `de ${total} registro(s)`;
+
+      const mapaAreas = new Map();
+      enriquecidos.forEach(item => {
+        if (!mapaAreas.has(item.area)) {
+          mapaAreas.set(item.area, { area: item.area, validos: 0, vencer45: 0, vencidos: 0, total: 0 });
+        }
+        const a = mapaAreas.get(item.area);
+        a.total++;
+        if (item.dias !== null && item.dias < 0) a.vencidos++;
+        else if (item.dias !== null && item.dias >= 0) {
+          a.validos++;
+          if (item.dias <= 45) a.vencer45++;
+        }
+      });
+
+      const areasArr = Array.from(mapaAreas.values());
+      document.getElementById("indAreasCount").textContent = areasArr.length;
+
+      const topVal = [...areasArr].sort((a, b) => b.validos - a.validos)[0];
+      const topVenc = [...areasArr].sort((a, b) => b.vencidos - a.vencidos)[0];
+
+      if (topVal && topVal.validos > 0) {
+        document.getElementById("topAreaValidos").textContent = topVal.area;
+        document.getElementById("topAreaValidosMeta").textContent = `${topVal.validos} válido(s) de ${topVal.total} (${Math.round((topVal.validos / topVal.total) * 100)}%)`;
+      } else {
+        document.getElementById("topAreaValidos").textContent = "-";
+        document.getElementById("topAreaValidosMeta").textContent = "Sem treinamentos válidos";
+      }
+
+      if (topVenc && topVenc.vencidos > 0) {
+        document.getElementById("topAreaVencidos").textContent = topVenc.area;
+        document.getElementById("topAreaVencidosMeta").textContent = `${topVenc.vencidos} vencido(s) de ${topVenc.total}`;
+      } else {
+        document.getElementById("topAreaVencidos").textContent = "Nenhuma!";
+        document.getElementById("topAreaVencidosMeta").textContent = "Sem treinamentos vencidos";
+      }
+
+      document.getElementById("tbodyAreas").innerHTML = areasArr
+        .sort((a, b) => b.vencidos - a.vencidos || b.validos - a.validos)
+        .map(a => {
+          const conf = a.total > 0 ? Math.round((a.validos / a.total) * 100) : 0;
+          return `
+            <tr>
+              <td><strong>${esc(a.area)}</strong></td>
+              <td style="color:var(--ok-text); font-weight:700;">${a.validos}</td>
+              <td style="color:var(--warn-text); font-weight:700;">${a.vencer45}</td>
+              <td style="color:var(--bad-text); font-weight:700;">${a.vencidos}</td>
+              <td>${a.total}</td>
+              <td>
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                  <div class="bar-bg"><div class="bar-fill" style="width:${conf}%;"></div></div>
+                  <span style="font-size:0.8rem; font-weight:700;">${conf}%</span>
+                </div>
+              </td>
+            </tr>`;
+        }).join("") || `<tr><td colspan="6" style="text-align:center; color:var(--muted);">Nenhum dado disponível.</td></tr>`;
+
+      const alertasBase = enriquecidos
+        .filter(x => x.dias !== null && x.dias <= 45)
+        .sort((a, b) => a.dias - b.dias);
+
+      const alertasFiltrados = alertasBase.filter(x => {
+        if (filtroAlertaAtual === "ALL") return true;
+        if (filtroAlertaAtual === "EXPIRED") return x.dias < 0;
+        if (filtroAlertaAtual === "15") return x.dias >= 0 && x.dias <= 15;
+        if (filtroAlertaAtual === "30") return x.dias > 15 && x.dias <= 30;
+        if (filtroAlertaAtual === "45") return x.dias > 30 && x.dias <= 45;
+        return true;
+      });
+
+      document.getElementById("tbodyAlertas").innerHTML = alertasFiltrados.map(x => {
+        let badgeCls = "warn", faixaLbl = "Até 45d", prazoLbl = `Vence em ${x.dias}d`;
+        if (x.dias < 0) { badgeCls = "bad"; faixaLbl = "Vencido"; prazoLbl = `Vencido há ${Math.abs(x.dias)}d`; }
+        else if (x.dias <= 15) { badgeCls = "bad"; faixaLbl = "≤ 15 dias"; }
+        else if (x.dias <= 30) { badgeCls = "orange"; faixaLbl = "≤ 30 dias"; }
+        return `
+          <tr>
+            <td><span class="badge ${badgeCls}">${faixaLbl}</span></td>
+            <td><strong>${esc(x.colaborador)}</strong></td>
+            <td>${esc(x.area)}</td>
+            <td>${esc(x.treinamento)}</td>
+            <td>${formatarData(x.venc)}</td>
+            <td style="font-weight:700;">${prazoLbl}</td>
+          </tr>`;
+      }).join("") || `<tr><td colspan="6" style="text-align:center; color:var(--muted);">Nenhum alerta nesta faixa.</td></tr>`;
+    }
+
+    // --- Gestão de Usuários (somente Admin) ---
+    function renderUsuarios() {
+      const tbody = document.getElementById("tbodyUsuarios");
+      tbody.innerHTML = usuariosLista.map(u => {
+        const isAdm = String(u.perfil).toLowerCase() === "admin";
+        return `
+        <tr>
+          <td><strong>${esc(u.usuario)}</strong></td>
+          <td><span class="badge ${isAdm ? "ok" : "warn"}">${esc(u.perfil)}</span></td>
+          <td>
+            ${usuarioLogado && u.id === usuarioLogado.id
+              ? `<span style="color:var(--muted); font-size:0.8rem;">Usuário atual</span>`
+              : `<button class="btn btn-danger" style="padding:0.3rem 0.65rem; font-size:0.78rem;" onclick="excluirUsuario('${escJs(u.id)}')">Excluir</button>`
+            }
+          </td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="3" style="text-align:center; color:var(--muted);">Nenhum usuário encontrado.</td></tr>`;
+    }
+
+    async function excluirUsuario(id) {
+      if (!isAdmin()) return;
+      if (!confirm("Deseja realmente excluir este usuário?")) return;
+      try {
+        await postSheets({ action: "deleteUser", id });
+        await carregarUsuarios();
+        setStatus("Usuário removido.");
+      } catch (err) { alert(err.message); }
+    }
+
+    // --- Utilitários ---
+    function setStatus(msg) {
+      const el = document.getElementById("statusMsg");
+      if (el) el.innerHTML = msg;
+    }
+    function normalizar(str) {
+      return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+    function parseDataFlexivel(valor) {
+      if (!valor && valor !== 0) return null;
+      if (valor instanceof Date && !isNaN(valor)) return new Date(valor.getFullYear(), valor.getMonth(), valor.getDate());
+      if (typeof valor === "number") {
+        const dt = new Date(Math.floor(valor - 25569) * 86400 * 1000);
+        return isNaN(dt) ? null : new Date(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+      }
+      const s = String(valor).trim();
+      if (!s) return null;
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+        const [y, m, d] = s.slice(0, 10).split("-").map(Number);
+        return new Date(y, m - 1, d);
+      }
+      if (/^\d{1,2}\/\d{1,2}\/\d{4}/.test(s)) {
+        const [d, m, y] = s.slice(0, 10).split("/").map(Number);
+        return new Date(y, m - 1, d);
+      }
+      const dt = new Date(s);
+      return isNaN(dt) ? null : new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    }
+    function toIsoDate(dt) {
+      if (!(dt instanceof Date) || isNaN(dt)) return "";
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    }
+    function calcularVencimento(item) {
+      if (item.vencimentoDireto) {
+        const dtDireta = parseDataFlexivel(item.vencimentoDireto);
+        if (dtDireta) return dtDireta;
+      }
+      const dtReal = parseDataFlexivel(item.dataRealizacao);
+      if (!dtReal) return null;
+      return new Date(dtReal.getFullYear(), dtReal.getMonth() + Number(item.validadeMeses || 12), dtReal.getDate());
+    }
+    function formatarData(dt) {
+      if (!(dt instanceof Date) || isNaN(dt)) return "-";
+      return dt.toLocaleDateString("pt-BR");
+    }
+    function avaliarStatus(vencimentoDt, labelOk = "Válido") {
+      if (!vencimentoDt || isNaN(vencimentoDt)) return { code: "WARN", label: "Sem validade" };
+      const diffDias = calcularDiasParaVencer(vencimentoDt);
+      if (diffDias < 0) return { code: "BAD", label: `Vencido (${Math.abs(diffDias)}d)` };
+      if (diffDias <= 30) return { code: "WARN", label: `Vence em ${diffDias}d` };
+      return { code: "OK", label: labelOk };
+    }
+
+    function codificarPayloadChi(obj) {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj));
+      let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    function decodificarPayloadChi(str) {
+      const bin = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+    function gerarUrlChi(selecionado, itensColab, asoData, asoVenc) {
+      const baseUrl = window.location.href.split("?")[0].split("#")[0];
+      return `${baseUrl}?chi=${codificarPayloadChi({
+        m: selecionado.matricula || "",
+        n: selecionado.colaborador,
+        c: selecionado.cargo || "",
+        aD: asoData || "",
+        aV: asoVenc || "",
+        t: itensColab.map(i => ({ n: i.treinamento, d: i.dataRealizacao || "", v: i.venc ? toIsoDate(i.venc) : "" }))
+      })}`;
+    }
+    function renderizarQrCode(url) {
+      ultimoLinkQr = url;
+      const container = document.getElementById("qrcodeContainer");
+      if (!container) return;
+      container.innerHTML = "";
+      if (typeof QRCode === "undefined") {
+        container.innerHTML = `<small style="color:#991b1b;">QR indisponível offline</small>`;
+        return;
+      }
+      new QRCode(container, { text: url, width: 300, height: 300, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+    }
+    function copiarLinkChi() {
+      if (!ultimoLinkQr) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ultimoLinkQr).then(() => alert("Link da CHI copiado!")).catch(() => prompt("Copie o link da CHI:", ultimoLinkQr));
+      } else {
+        prompt("Copie o link da CHI:", ultimoLinkQr);
+      }
+    }
+
+    function detectarCabecalho(matrix) {
+      const pistas = ["colaborador", "nome", "funcionario", "matricula", "treinamento", "curso", "cargo", "setor", "data", "validade", "vencimento", "aso"];
+      let melhorIdx = 0, melhorScore = -1;
+      for (let i = 0; i < Math.min(matrix.length, 15); i++) {
+        let score = 0;
+        for (const cel of (matrix[i] || [])) {
+          const n = normalizar(cel);
+          if (n && pistas.some(p => n.includes(p))) score++;
+        }
+        if (score > melhorScore) { melhorScore = score; melhorIdx = i; }
+      }
+      return melhorIdx;
+    }
+    function preencherSelectColunas(selectId, headers, candidatas, opcional = true) {
+      const sel = document.getElementById(selectId);
+      const opcoes = opcional ? [`<option value="-1">-- Não usar --</option>`] : [];
+      headers.forEach((h, idx) => opcoes.push(`<option value="${idx}">${esc(String(h || "").trim() || `Coluna ${idx + 1}`)}</option>`));
+      sel.innerHTML = opcoes.join("");
+      let escolhido = "-1";
+      for (let idx = 0; idx < headers.length; idx++) {
+        const n = normalizar(headers[idx]);
+        if (n && candidatas.some(c => n === c || n.includes(c))) { escolhido = String(idx); break; }
+      }
+      if (escolhido === "-1" && !opcional && headers.length > 0) escolhido = "0";
+      sel.value = escolhido;
+    }
+    function carregarAbaParaMapeamento(nomeAba) {
+      if (typeof XLSX === "undefined") {
+        setStatus("Biblioteca XLSX não carregou (verifique sua conexão com a internet).");
+        return;
+      }
+      const matrix = XLSX.utils.sheet_to_json(workbookAtual.Sheets[nomeAba], { header: 1, defval: "" });
+      if (!matrix.length) {
+        tabelaBrutaAba = [];
+        document.getElementById("mappingPanel").style.display = "none";
+        document.getElementById("btnApplyImport").disabled = true;
+        setStatus(`A aba "<strong>${esc(nomeAba)}</strong>" está vazia.`);
+        return;
+      }
+      const headerIdx = detectarCabecalho(matrix);
+      const headers = (matrix[headerIdx] || []).map((h, i) => String(h || "").trim() || `Coluna ${i + 1}`);
+      tabelaBrutaAba = matrix.slice(headerIdx + 1);
+      preencherSelectColunas("mapMatricula", headers, ["matricula", "mat", "registro", "id", "cracha"], true);
+      preencherSelectColunas("mapColaborador", headers, ["colaborador", "nome", "funcionario", "empregado", "trabalhador"], false);
+      preencherSelectColunas("mapCargo", headers, ["cargo", "funcao", "ocupacao"], true);
+      preencherSelectColunas("mapSetor", headers, ["setor", "area", "departamento", "unidade", "centrodecusto"], true);
+      preencherSelectColunas("mapTreinamento", headers, ["treinamento", "curso", "capacitacao", "nr", "norma", "assunto"], false);
+      preencherSelectColunas("mapDataReal", headers, ["datarealizacao", "realizacaodata", "data", "dtconclusao", "conclusao", "realizacao"], true);
+      preencherSelectColunas("mapValidade", headers, ["validademeses", "meses", "validade", "periodicidade"], true);
+      preencherSelectColunas("mapVencimento", headers, ["datavencimento", "vencimento", "validadeate", "expiracao", "venceem"], true);
+      preencherSelectColunas("mapAsoData", headers, ["dataaso", "asodata", "exameaso", "aso"], true);
+      preencherSelectColunas("mapAsoVenc", headers, ["vencimentoaso", "asovencimento", "validadeaso"], true);
+      document.getElementById("mappingPanel").style.display = "grid";
+      document.getElementById("btnApplyImport").disabled = false;
+      setStatus(`Aba "<strong>${esc(nomeAba)}</strong>" pronta (${tabelaBrutaAba.length} linhas). Confira o mapeamento e clique em <strong>Importar Dados</strong>.`);
+    }
+
+    async function executarImportacao() {
+      if (!podeLancarTreinamentos()) return alert("Acesso restrito a analistas e administradores.");
+      const colMat = Number(document.getElementById("mapMatricula").value);
+      const colColab = Number(document.getElementById("mapColaborador").value);
+      const colCargo = Number(document.getElementById("mapCargo").value);
+      const colSetor = Number(document.getElementById("mapSetor").value);
+      const colTrein = Number(document.getElementById("mapTreinamento").value);
+      const colData = Number(document.getElementById("mapDataReal").value);
+      const colVal = Number(document.getElementById("mapValidade").value);
+      const colVenc = Number(document.getElementById("mapVencimento").value);
+      const colAsoData = Number(document.getElementById("mapAsoData").value);
+      const colAsoVenc = Number(document.getElementById("mapAsoVenc").value);
+      const modo = document.getElementById("importMode").value;
+
+      const importados = [];
+      let ignorados = 0;
+      for (const row of tabelaBrutaAba) {
+        if (!Array.isArray(row) || row.every(c => String(c || "").trim() === "")) { ignorados++; continue; }
+        const colaborador = colColab >= 0 ? String(row[colColab] || "").trim() : "";
+        const treinamento = colTrein >= 0 ? String(row[colTrein] || "").trim() : "";
+        if (!colaborador || !treinamento) { ignorados++; continue; }
+        const matricula = colMat >= 0 ? String(row[colMat] || "").trim() : "";
+        const cargo = [colCargo >= 0 ? String(row[colCargo] || "").trim() : "", colSetor >= 0 ? String(row[colSetor] || "").trim() : ""].filter(Boolean).join(" / ");
+        const dtReal = colData >= 0 ? parseDataFlexivel(row[colData]) : null;
+        const dtVenc = colVenc >= 0 ? parseDataFlexivel(row[colVenc]) : null;
+        const dtAso = colAsoData >= 0 ? parseDataFlexivel(row[colAsoData]) : null;
+        const dtAsoVenc = colAsoVenc >= 0 ? parseDataFlexivel(row[colAsoVenc]) : null;
+        let validadeMeses = 12;
+        if (colVal >= 0) {
+          const num = Number(String(row[colVal] || "").replace(/[^\d.]/g, ""));
+          if (num > 0) validadeMeses = num;
+        }
+        importados.push({
+          matricula, colaborador, cargo, treinamento,
+          dataRealizacao: dtReal ? toIsoDate(dtReal) : "",
+          validadeMeses,
+          vencimentoDireto: dtVenc ? toIsoDate(dtVenc) : null,
+          asoData: dtAso ? toIsoDate(dtAso) : "",
+          asoVenc: dtAsoVenc ? toIsoDate(dtAsoVenc) : ""
+        });
+      }
+
+      if (!importados.length) {
+        setStatus("Nenhum registro válido encontrado. Ajuste o mapeamento.");
+        return;
+      }
+
+      let listaFinal = importados;
+      if (modo === "merge") {
+        const chaveItem = x => `${normalizar(x.matricula)}|${normalizar(x.colaborador)}|${normalizar(x.treinamento)}|${x.dataRealizacao}`;
+        const existentes = new Set(registros.map(chaveItem));
+        listaFinal = [...registros, ...importados.filter(x => !existentes.has(chaveItem(x)))];
+      }
+
+      setStatus("Enviando importação para o Google Sheets...");
+      try {
+        await postSheets({ action: "replaceAll", items: listaFinal });
+        registros = await lerTodosDoBanco();
+        renderAll();
+        setStatus(`Sincronizado com o Google Sheets: <strong>${importados.length}</strong> importado(s), <strong>${ignorados}</strong> ignorado(s). Total: <strong>${registros.length}</strong>.`);
+      } catch (err) {
+        setStatus(`Erro ao enviar ao Google Sheets: ${err.message}`);
+      }
+    }
+
+    function renderGerenciamento() {
+      const termo = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+      const statusSel = document.getElementById("statusFilter").value;
+      const enriquecidos = registros.map(r => {
+        const venc = calcularVencimento(r);
+        return { ...r, venc, st: avaliarStatus(venc) };
+      });
+      document.getElementById("kpiTotal").textContent = enriquecidos.length;
+      document.getElementById("kpiOk").textContent = enriquecidos.filter(x => x.st.code === "OK").length;
+      document.getElementById("kpiWarn").textContent = enriquecidos.filter(x => x.st.code === "WARN").length;
+      document.getElementById("kpiBad").textContent = enriquecidos.filter(x => x.st.code === "BAD").length;
+
+      const filtrados = enriquecidos.filter(item => {
+        const matchTexto = !termo ||
+          String(item.colaborador || "").toLowerCase().includes(termo) ||
+          String(item.matricula || "").toLowerCase().includes(termo) ||
+          String(item.treinamento || "").toLowerCase().includes(termo);
+        return matchTexto && (statusSel === "ALL" || item.st.code === statusSel);
+      });
+
+      document.getElementById("tbodyTreinamentos").innerHTML = filtrados.map(item => `
+        <tr>
+          <td>${esc(item.matricula || "-")}</td>
+          <td><strong>${esc(item.colaborador)}</strong></td>
+          <td>${esc(item.cargo || "-")}</td>
+          <td>${esc(item.treinamento)}</td>
+          <td>${formatarData(parseDataFlexivel(item.dataRealizacao))}</td>
+          <td>${formatarData(item.venc)}</td>
+          <td><span class="badge ${item.st.code.toLowerCase()}">${esc(item.st.label)}</span></td>
+          <td style="display:flex; gap:0.35rem;">
+            <button class="btn" style="padding:0.3rem 0.6rem; font-size:0.78rem;" onclick="abrirChiDoRegistro('${escJs(item.matricula || "")}', '${escJs(item.colaborador || "")}')">CHI / QR</button>
+            <button class="btn btn-secondary" style="padding:0.3rem 0.6rem; font-size:0.78rem;" onclick="removerRegistro('${escJs(item.id || "")}')">Excluir</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="8" style="text-align:center; color:var(--muted);">Nenhum treinamento encontrado.</td></tr>`;
+    }
+
+    function abrirChiDoRegistro(matricula, colaborador) {
+      ativarAba("carteira");
+      renderCarteira(`${matricula}||${colaborador}`);
+    }
+
+    async function removerRegistro(id) {
+      if (!podeLancarTreinamentos()) return;
+      setStatus("Excluindo registro no Google Sheets...");
+      try {
+        await postSheets({ action: "delete", id });
+        registros = await lerTodosDoBanco();
+        renderAll();
+        setStatus(`Registro removido. Total: <strong>${registros.length}</strong>.`);
+      } catch (err) {
+        setStatus(`Erro ao excluir: ${err.message}`);
+      }
+    }
+
+    function renderAsoBox(asoData, asoVenc) {
+      const dtAso = parseDataFlexivel(asoData);
+      const dtAsoVenc = parseDataFlexivel(asoVenc);
+      document.getElementById("badgeAsoReal").textContent = dtAso ? `Realizado em ${formatarData(dtAso)}` : "Não informado";
+      document.getElementById("badgeAsoVenc").textContent = dtAsoVenc ? formatarData(dtAsoVenc) : "-";
+      const statusEl = document.getElementById("badgeAsoStatus");
+      if (!dtAsoVenc) { statusEl.className = "badge warn"; statusEl.textContent = "Sem vencimento"; }
+      else {
+        const st = avaliarStatus(dtAsoVenc, "Apto / Válido");
+        statusEl.className = `badge ${st.code.toLowerCase()}`;
+        statusEl.textContent = st.label;
+      }
+    }
+
+    function renderCarteira(forcarChave = null) {
+      if (modoQrPublico && dadosQrPublico) {
+        const d = dadosQrPublico;
+        const itens = (d.t || []).map(t => {
+          const venc = parseDataFlexivel(t.v);
+          return { treinamento: t.n, dataRealizacao: t.d, venc, st: avaliarStatus(venc) };
+        });
+        document.getElementById("badgeAvatar").textContent = String(d.n || "").split(" ").filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase() || "CB";
+        document.getElementById("badgeNome").textContent = d.n || "-";
+        document.getElementById("badgeMatricula").textContent = d.m || "-";
+        document.getElementById("badgeCargo").textContent = d.c || "-";
+        document.getElementById("badgeResumo").textContent = `${itens.filter(i => i.st.code === "OK").length} de ${itens.length} válidos`;
+        document.getElementById("badgeEmissao").textContent = "Acesso via QR Code";
+        renderAsoBox(d.aD, d.aV);
+        document.getElementById("tbodyCarteira").innerHTML = itens.map(item => `
+          <tr>
+            <td><strong>${esc(item.treinamento)}</strong></td>
+            <td>${formatarData(parseDataFlexivel(item.dataRealizacao))}</td>
+            <td>${formatarData(item.venc)}</td>
+            <td><span class="badge ${item.st.code.toLowerCase()}">${esc(item.st.label)}</span></td>
+          </tr>
+        `).join("") || `<tr><td colspan="4" style="text-align:center; color:var(--muted);">Nenhum treinamento registrado.</td></tr>`;
+        return;
+      }
+
+      const mapaColab = new Map();
+      registros.forEach(r => {
+        const chave = `${r.matricula}||${r.colaborador}`;
+        if (!mapaColab.has(chave)) mapaColab.set(chave, { matricula: r.matricula, colaborador: r.colaborador, cargo: r.cargo });
+      });
+      const select = document.getElementById("selectColaborador");
+      const valorAtual = forcarChave || select.value;
+      const lista = Array.from(mapaColab.values());
+      select.innerHTML = lista.map(c => `<option value="${esc(c.matricula)}||${esc(c.colaborador)}">${esc(c.matricula ? c.matricula + " - " : "")}${esc(c.colaborador)}</option>`).join("");
+      if (valorAtual && lista.some(c => `${c.matricula}||${c.colaborador}` === valorAtual)) select.value = valorAtual;
+
+      const selecionado = lista.find(c => `${c.matricula}||${c.colaborador}` === select.value) || lista[0];
+      if (!selecionado) {
+        document.getElementById("badgeNome").textContent = "Nenhum colaborador";
+        document.getElementById("badgeMatricula").textContent = "-";
+        document.getElementById("badgeCargo").textContent = "-";
+        document.getElementById("badgeResumo").textContent = "0 de 0 válidos";
+        document.getElementById("tbodyCarteira").innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--muted);">Carregando ou nenhum colaborador cadastrado.</td></tr>`;
+        return;
+      }
+      const itensColab = registros.filter(r => r.matricula === selecionado.matricula && r.colaborador === selecionado.colaborador).map(r => {
+        const venc = calcularVencimento(r);
+        return { ...r, venc, st: avaliarStatus(venc) };
+      });
+      const asoRef = itensColab.find(i => i.asoData || i.asoVenc) || {};
+      document.getElementById("badgeAvatar").textContent = String(selecionado.colaborador || "").split(" ").filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase() || "CB";
+      document.getElementById("badgeNome").textContent = selecionado.colaborador;
+      document.getElementById("badgeMatricula").textContent = selecionado.matricula || "-";
+      document.getElementById("badgeCargo").textContent = selecionado.cargo || "-";
+      document.getElementById("badgeResumo").textContent = `${itensColab.filter(i => i.st.code === "OK").length} de ${itensColab.length} válidos`;
+      document.getElementById("badgeEmissao").textContent = `Emitido em ${new Date().toLocaleDateString("pt-BR")}`;
+      renderAsoBox(asoRef.asoData, asoRef.asoVenc);
+      renderizarQrCode(gerarUrlChi(selecionado, itensColab, asoRef.asoData, asoRef.asoVenc));
+      document.getElementById("tbodyCarteira").innerHTML = itensColab.map(item => `
+        <tr>
+          <td><strong>${esc(item.treinamento)}</strong></td>
+          <td>${formatarData(parseDataFlexivel(item.dataRealizacao))}</td>
+          <td>${formatarData(item.venc)}</td>
+          <td><span class="badge ${item.st.code.toLowerCase()}">${esc(item.st.label)}</span></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderAll() {
+      try { renderGerenciamento(); } catch (e) { console.error("renderGerenciamento", e); }
+      try { renderCarteira(); } catch (e) { console.error("renderCarteira", e); }
+      try { if (isAdmin()) renderIndicadoresAdmin(); } catch (e) { console.error("renderIndicadoresAdmin", e); }
+    }
+
+    async function sincronizarInicial() {
+      try {
+        await abrirBancoLocal();
+        const cache = await lerCacheLocal();
+        if (cache.length) {
+          registros = cache;
+          renderAll();
+        }
+      } catch (e) {
+        console.warn("Cache local indisponível:", e);
+      }
+      try {
+        registros = await lerTodosDoBanco();
+        renderAll();
+        if (podeLancarTreinamentos()) setStatus(`Conectado ao Google Sheets (${registros.length} registro(s) sincronizados).`);
+      } catch (err) {
+        renderAll();
+        if (podeLancarTreinamentos()) setStatus(`Modo offline/cache (${registros.length} registro(s)). Falha no Sheets: ${err.message}`);
+      }
+    }
+
+    function registrarEventos() {
+      document.querySelectorAll(".tab-btn[data-tab]").forEach(btn => {
+        btn.addEventListener("click", () => ativarAba(btn.dataset.tab));
+      });
+
+      document.getElementById("formLogin").addEventListener("submit", async e => {
+        e.preventDefault();
+        const errEl = document.getElementById("loginError");
+        const btn = document.getElementById("btnLogin");
+        errEl.style.display = "none";
+        btn.disabled = true;
+        btn.textContent = "Verificando...";
+        try {
+          const res = await postSheets({
+            action: "login",
+            usuario: document.getElementById("loginUser").value.trim(),
+            senha: document.getElementById("loginPass").value.trim()
+          });
+          usuarioLogado = res.user;
+          try { localStorage.setItem(SESSION_KEY, JSON.stringify(usuarioLogado)); } catch {}
+          mostrarSistema(isAdmin() ? "usuarios" : "gerenciamento");
+          await sincronizarInicial();
+        } catch (err) {
+          errEl.textContent = err.message || "Falha ao fazer login.";
+          errEl.style.display = "block";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Entrar";
+        }
+      });
+
+      document.getElementById("formAddUser").addEventListener("submit", async e => {
+        e.preventDefault();
+        if (!isAdmin()) return alert("Acesso restrito a administradores.");
+        try {
+          await postSheets({
+            action: "addUser",
+            usuario: document.getElementById("newUsername").value.trim(),
+            senha: document.getElementById("newPassword").value.trim(),
+            perfil: document.getElementById("newUserRole").value
+          });
+          e.target.reset();
+          await carregarUsuarios();
+          setStatus("Novo usuário cadastrado com sucesso.");
+        } catch (err) { alert(err.message); }
+      });
+
+      document.getElementById("excelFile").addEventListener("change", e => {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            if (typeof XLSX === "undefined") throw new Error("Biblioteca XLSX não carregada.");
+            workbookAtual = XLSX.read(new Uint8Array(ev.target.result), { type: "array", cellDates: true });
+            const selectSheet = document.getElementById("sheetSelect");
+            selectSheet.disabled = false;
+            selectSheet.innerHTML = workbookAtual.SheetNames.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+            carregarAbaParaMapeamento(workbookAtual.SheetNames[0]);
+          } catch (err) { setStatus(`Erro ao ler o arquivo: ${err.message}`); }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+
+      document.getElementById("sheetSelect").addEventListener("change", e => carregarAbaParaMapeamento(e.target.value));
+      document.getElementById("btnApplyImport").addEventListener("click", executarImportacao);
+
+      document.getElementById("btnSyncSheets").addEventListener("click", async () => {
+        setStatus("Sincronizando com o Google Sheets...");
+        try {
+          registros = await lerTodosDoBanco();
+          renderAll();
+          setStatus(`Sincronizado com o Google Sheets (<strong>${registros.length}</strong> registro(s)).`);
+        } catch (err) { setStatus(`Falha ao sincronizar: ${err.message}`); }
+      });
+
+      document.getElementById("formAdd").addEventListener("submit", async e => {
+        e.preventDefault();
+        if (!podeLancarTreinamentos()) return alert("Acesso restrito a analistas e administradores.");
+        const matricula = document.getElementById("inMatricula").value.trim();
+        const colaborador = document.getElementById("inColaborador").value.trim();
+        setStatus("Salvando registro no Google Sheets...");
+        try {
+          await postSheets({
+            action: "add",
+            item: {
+              matricula, colaborador,
+              cargo: document.getElementById("inCargoSetor").value.trim(),
+              treinamento: document.getElementById("inTreinamento").value.trim(),
+              dataRealizacao: document.getElementById("inData").value,
+              validadeMeses: Number(document.getElementById("inValidade").value),
+              vencimentoDireto: null,
+              asoData: document.getElementById("inAsoData").value,
+              asoVenc: document.getElementById("inAsoVenc").value
+            }
+          });
+          registros = await lerTodosDoBanco();
+          e.target.reset();
+          document.getElementById("inValidade").value = 12;
+          renderAll();
+          setStatus(`Salvo no Google Sheets (${registros.length} registro(s)).`);
+          abrirChiDoRegistro(matricula, colaborador);
+        } catch (err) { setStatus(`Erro ao salvar: ${err.message}`); }
+      });
+
+      document.getElementById("btnExportXlsx").addEventListener("click", () => {
+        if (typeof XLSX === "undefined") return alert("Biblioteca XLSX não carregada.");
+        const ws = XLSX.utils.json_to_sheet(registros.map(r => ({
+          matricula: r.matricula, colaborador: r.colaborador, cargo_setor: r.cargo,
+          treinamento: r.treinamento, data_realizacao: r.dataRealizacao, validade_meses: r.validadeMeses,
+          data_vencimento: toIsoDate(calcularVencimento(r)), data_aso: r.asoData || "", vencimento_aso: r.asoVenc || ""
+        })));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Treinamentos");
+        XLSX.writeFile(wb, "matriz_treinamento_atualizada.xlsx");
+      });
+
+      document.getElementById("btnBackupJson").addEventListener("click", () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(registros, null, 2)], { type: "application/json" }));
+        a.download = `backup_treinamentos_chi_${toIsoDate(new Date())}.json`;
+        a.click();
+      });
+
+      document.getElementById("btnRestoreJson").addEventListener("click", () => document.getElementById("restoreJsonFile").click());
+      document.getElementById("restoreJsonFile").addEventListener("change", e => {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!Array.isArray(parsed)) throw new Error("Formato inválido");
+            await postSheets({ action: "replaceAll", items: parsed });
+            registros = await lerTodosDoBanco();
+            renderAll();
+            setStatus(`Backup restaurado no Google Sheets (${registros.length} registro(s)).`);
+          } catch (err) { setStatus(`Erro ao restaurar backup: ${err.message}`); }
+          e.target.value = "";
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById("searchInput").addEventListener("input", renderGerenciamento);
+      document.getElementById("statusFilter").addEventListener("change", renderGerenciamento);
+      document.getElementById("selectColaborador").addEventListener("change", () => renderCarteira());
+    }
+
+    async function iniciarAplicacao() {
+      registrarEventos();
+
+      // 1. Leitura direta de QR Code (?chi=...) — sempre pública
+      const chiParam = new URLSearchParams(window.location.search).get("chi");
+      if (chiParam) {
+        try {
+          dadosQrPublico = decodificarPayloadChi(chiParam);
+          modoQrPublico = true;
+          document.body.classList.add("qr-page-mode");
+          document.getElementById("publicBanner").style.display = "flex";
+          document.querySelectorAll(".tab-btn[data-tab]").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+          document.getElementById("view-carteira").classList.add("active");
+          renderCarteira();
+          return;
+        } catch (err) {
+          console.error("QR Code inválido:", err);
+        }
+      }
+
+      // 2. Se já existe sessão salva, entra direto no nível do usuário
+      try {
+        const saved = localStorage.getItem(SESSION_KEY);
+        if (saved) {
+          usuarioLogado = JSON.parse(saved);
+          mostrarSistema(isAdmin() ? "usuarios" : (podeLancarTreinamentos() ? "gerenciamento" : "carteira"));
+          await sincronizarInicial();
+          return;
+        }
+      } catch {
+        try { localStorage.removeItem(SESSION_KEY); } catch {}
+      }
+
+      // 3. Sem sessão: abre direto na tela pública da CHI (sem exigir login)
+      entrarModoPublicoChi();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", iniciarAplicacao);
+    } else {
+      iniciarAplicacao();
+    }
+  </script>
+</body>
+</html>
